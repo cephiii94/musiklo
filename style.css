@@ -1,6 +1,4 @@
-/* Menggunakan font Poppins untuk tampilan yang modern */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
-@import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css');
+/* Menggunakan font Poppins & Font Awesome (dimuat lewat <link> di index.html agar tidak double-load) */
 
 :root {
     --soft-blue: #89cff0;
@@ -44,7 +42,7 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
 .song-item-grid .artist { font-size: 0.8rem; color: var(--text-secondary); }
 .show-all-button, .hide-button { background: none; border: none; color: var(--text-secondary); font-size: 0.9rem; font-weight: 500; cursor: pointer; padding: 0.5rem; border-radius: 8px; transition: color 0.2s, background-color 0.2s; }
 .show-all-button:hover, .hide-button:hover { color: var(--accent-primary); background-color: var(--tertiary-bg); }
-.desktop-container { display: none; }
+.desktop-container, .floating-player-container { display: none; }
 .main-header-mobile { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; background-color: var(--secondary-bg); box-shadow: 0 2px 10px var(--shadow-color); position: sticky; top: 0; z-index: 1000; }
 .main-header-mobile .logo h1 { color: var(--accent-primary); font-weight: 700; font-size: 1.5rem; }
 .main-header-mobile a { text-decoration: none; }
@@ -95,9 +93,14 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
     justify-self: center; /* Memastikan gambar di tengah kolomnya */
     box-shadow: 0 0 15px 4px var(--soft-blue); 
     animation: putar 8s linear infinite;
+    animation-play-state: paused;
 }
 
-.player-art-mobile:hover {
+.player-art-mobile.is-playing {
+    animation-play-state: running;
+}
+
+.player-art-mobile.is-playing:hover {
     animation-play-state: paused;
 }
 
@@ -145,20 +148,24 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1rem;
+    gap: 0.75rem;
 }
 
 .player-controls-mobile button {
     background: none;
     border: none;
-    font-size: 1.4rem;
+    font-size: 1.3rem;
     cursor: pointer;
     color: var(--text-secondary);
     padding: 0;
 }
 
+.player-controls-mobile .secondary-control-mobile {
+    font-size: 1rem;
+}
+
 .player-controls-mobile #play-pause-button-mobile {
-    font-size: 2.2rem;
+    font-size: 2.1rem;
     color: var(--text-primary);
 }
 
@@ -309,9 +316,14 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
         box-shadow: 0 0 15px 4px #ADD8E6; 
         display: block;
         animation: putar 8s linear infinite;
+        animation-play-state: paused;
     }
 
-    .floating-player-container .current-track-info img:hover {
+    .floating-player-container .current-track-info img.is-playing {
+        animation-play-state: running;
+    }
+
+    .floating-player-container .current-track-info img.is-playing:hover {
         animation-play-state: paused;
     }
 
@@ -398,12 +410,15 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
     .see-all-link { color: var(--text-secondary); font-size: 0.9rem; text-decoration: none; transition: color 0.2s; }
     .see-all-link:hover { color: var(--accent-primary); }
     .played-list { list-style: none; }
-    .played-list li { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; padding: 0.5rem; border-radius: 0.5rem; transition: background-color 0.2s; }
+    .played-list li { display: flex; align-items: center; gap: 0.85rem; margin-top: 0.75rem; padding: 0.5rem; border-radius: 0.5rem; cursor: pointer; transition: background-color 0.2s; }
     .played-list li:hover { background-color: var(--tertiary-bg); }
-    .played-list img { border-radius: 0.5rem; width: 40px; height: 40px; }
-    .played-title { font-weight: 500; color: var(--text-primary); }
-    .played-artist, .played-time { font-size: 0.8rem; color: var(--text-secondary); }
-    .played-time { margin-left: auto; }
+    .played-list li.played-empty { cursor: default; color: var(--text-secondary); font-size: 0.85rem; justify-content: center; padding: 1rem 0.5rem; }
+    .played-list li.played-empty:hover { background-color: transparent; }
+    .played-list img { border-radius: 0.5rem; width: 40px; height: 40px; object-fit: cover; flex-shrink: 0; }
+    .played-details { flex: 1; min-width: 0; }
+    .played-title { font-weight: 500; color: var(--text-primary); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .played-artist { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .played-time { font-size: 0.75rem; color: var(--text-secondary); margin-left: auto; flex-shrink: 0; }
 
     /* Lirik Section */
     .lyrics-section { background-color: var(--secondary-bg); border-radius: 1rem; transition: all 0.3s ease-in-out; }
@@ -575,4 +590,108 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
 
 @keyframes toastFadeOut {
     to { opacity: 0; transform: translateY(-20px); }
+}
+
+/* === DISCOVER MOOD & GENRE GRID === */
+.discover-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.discover-card {
+    position: relative;
+    padding: 1.25rem 1rem;
+    border-radius: 1rem;
+    color: #ffffff;
+    cursor: pointer;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 110px;
+    border: none;
+    text-align: left;
+    font-family: inherit;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.discover-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+}
+
+.discover-card i {
+    font-size: 1.8rem;
+    opacity: 0.9;
+    align-self: flex-end;
+}
+
+.discover-card span {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* === MOBILE LIBRARY BACKUP ACTIONS === */
+.library-actions-mobile {
+    display: flex;
+    gap: 0.6rem;
+    margin-bottom: 1.25rem;
+}
+
+.library-action-btn {
+    flex: 1;
+    background-color: var(--secondary-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    transition: background-color 0.2s;
+}
+
+.library-action-btn:hover {
+    background-color: var(--tertiary-bg);
+}
+
+/* === LYRICS MODAL (MOBILE) === */
+.lyrics-modal-content {
+    max-width: 480px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.lyrics-modal-content h2 {
+    margin-bottom: 0.25rem;
+    font-size: 1.15rem;
+    padding-right: 1.5rem;
+    text-align: left;
+}
+
+.lyrics-modal-artist {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+.lyrics-modal-body {
+    overflow-y: auto;
+    padding-right: 0.5rem;
+    max-height: 55vh;
+}
+
+#lyrics-text-mobile {
+    color: var(--text-primary);
+    font-size: 0.92rem;
+    line-height: 1.75;
+    white-space: pre-wrap;
 }

@@ -1,11 +1,26 @@
 // js/ui.js
 
 // 1. KITA IMPORT DULU DARI UTILS
-import { decodeHtml, cleanSongTitle, formatTime } from "./utils.js";
+import { decodeHtml, escapeHtml, cleanSongTitle, formatTime, formatRelativeTime, getSongKey } from "./utils.js";
 import { fetchLyrics } from "./api.js";
 
 // 2. [PENTING] KITA EXPORT LAGI SUPAYA BISA DIPAKAI DI APP.JS
-export { decodeHtml, formatTime };
+export { decodeHtml, escapeHtml, formatTime, getSongKey };
+
+// Data kurasi mood & genre untuk halaman Discover
+const DISCOVER_MOODS = [
+    { label: 'Pop Indonesia', query: 'Pop Indonesia hits terbaru', icon: 'fa-music', bg: 'linear-gradient(135deg, #6495ed, #3a506b)' },
+    { label: 'Lagu Galau', query: 'Lagu galau Indonesia terpopuler', icon: 'fa-cloud-rain', bg: 'linear-gradient(135deg, #5c6bc0, #283593)' },
+    { label: 'Acoustic Chill', query: 'Acoustic chill cover Indonesia', icon: 'fa-guitar', bg: 'linear-gradient(135deg, #26a69a, #00695c)' },
+    { label: 'Lo-Fi Fokus', query: 'lofi hip hop beats study chill', icon: 'fa-headphones', bg: 'linear-gradient(135deg, #ab47bc, #4a148c)' },
+    { label: 'Jazz Santai', query: 'relaxing coffee shop jazz piano', icon: 'fa-mug-hot', bg: 'linear-gradient(135deg, #ff7043, #bf360c)' },
+    { label: 'Indie Hits', query: 'Indie pop Indonesia terbaik', icon: 'fa-compact-disc', bg: 'linear-gradient(135deg, #ec407a, #880e4f)' },
+    { label: 'Semangat Kerja', query: 'upbeat pop workout energy hits', icon: 'fa-bolt', bg: 'linear-gradient(135deg, #ffa726, #e65100)' },
+    { label: 'Nostalgia 2000an', query: 'lagu nostalgia band Indonesia 2000an', icon: 'fa-radio', bg: 'linear-gradient(135deg, #42a5f5, #1565c0)' }
+];
+
+// Helper aman: decode entity dari YouTube API lalu escape untuk HTML/atribut
+const safeText = (value) => escapeHtml(decodeHtml(value));
 
 // Cache elemen DOM agar tidak dicari berulang-ulang
 export const DOM = {
@@ -21,27 +36,35 @@ export const DOM = {
 
 // Fungsi Render Grid Lagu
 const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = false) => {
+    if (!Array.isArray(playlist) || playlist.length === 0) return '';
+
     let gridHTML = '';
     const itemsToRender = limit === -1 ? playlist : playlist.slice(0, limit);
-    
+    const safePlaylistName = escapeHtml(playlistName);
+
     itemsToRender.forEach((song, index) => {
-        const isInitiallyHidden = playlistName === 'topcharts' && index >= 5;
+        const isInitiallyHidden = (playlistName === 'topcharts' || playlistName === 'brich') && index >= 5;
         const hiddenClass = isInitiallyHidden ? 'hidden' : '';
-        const title = decodeHtml(song.title);
-        const artist = decodeHtml(song.artist);
-        
-        const deleteBtnHTML = showDelete ? 
-            `<button class="remove-song-btn" data-index="${index}" data-playlist="${playlistName}" title="Hapus dari playlist" style="position:absolute; top:5px; right:5px; background:rgba(0,0,0,0.6); color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer;"><i class="fas fa-times"></i></button>` 
+        const title = safeText(song.title);
+        const artist = safeText(song.artist);
+        const songKey = escapeHtml(getSongKey(song));
+        const fallbackThumb = song.videoId
+            ? `https://img.youtube.com/vi/${escapeHtml(song.videoId)}/hqdefault.jpg`
+            : './icons/icon.svg';
+        const thumb = escapeHtml(song.thumbnailUrl || fallbackThumb);
+
+        const deleteBtnHTML = showDelete ?
+            `<button class="remove-song-btn" data-index="${index}" data-playlist="${safePlaylistName}" title="Hapus dari playlist" style="position:absolute; top:5px; right:5px; background:rgba(0,0,0,0.6); color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer;"><i class="fas fa-times"></i></button>`
             : '';
 
         gridHTML += `
             <div class="song-item-grid ${hiddenClass}" 
                  data-index="${index}" 
-                 data-playlist="${playlistName}" 
-                 data-video-id="${song.videoId}"
+                 data-playlist="${safePlaylistName}" 
+                 data-song-key="${songKey}"
                  style="position:relative;">
                 ${deleteBtnHTML}
-                <img src="${song.thumbnailUrl}" alt="${title}" loading="lazy">
+                <img src="${thumb}" alt="${title}" loading="lazy">
                 <p class="title" title="${title}">${title}</p>
                 <p class="artist">${artist}</p>
             </div>`;
@@ -49,95 +72,61 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
     return gridHTML;
 };
 
-// Render Halaman Utama
-export const renderHomePage = (topCharts, koleksi) => {
+// Render Halaman Utama (Brich Cloud + Top Charts + Koleksi)
+export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { tracks: [], folderName: 'Brich Cloud' }) => {
   const mobileContainer = DOM.mainContentMobile;
+  const brichTracks = Array.isArray(brichCatalog?.tracks) ? brichCatalog.tracks : [];
+  const brichTitle = escapeHtml(brichCatalog?.folderName || 'Brich Cloud');
 
-  // HTML Template untuk Desktop
-  DOM.mainContent.innerHTML = `
-        <div id="main-content-scroll-area">
-            <section id="top-charts-section" class="playlist-section-desktop">
+  const buildDesktopSection = (id, title, tracks, source, hasShowAll = false) => {
+    if (!tracks.length) return '';
+    return `
+            <section id="${id}" class="playlist-section-desktop">
                 <div class="playlist-header">
-                    <h2>Top Charts</h2>
-                    <div id="top-charts-controls-desktop" class="show-all-container">
-                         ${topCharts.length > 5 ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ""}
-                    </div>
+                    <h2>${title}</h2>
+                    ${hasShowAll && tracks.length > 5 ? '<div class="show-all-container"><button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button></div>' : ''}
                 </div>
-                <div id="top-charts-container-desktop" class="song-grid">
-                    ${createSongGridHTML(topCharts, "topcharts")}
+                <div class="song-grid">
+                    ${createSongGridHTML(tracks, source)}
                 </div>
-            </section>
-            <section id="koleksi-section" class="playlist-section-desktop">
-                <div class="playlist-header">
-                    <h2>Koleksi Lokal</h2>
-                </div>
-                <div id="koleksi-container-desktop" class="song-grid">
-                    ${createSongGridHTML(koleksi, "koleksi")}
-                </div>
-            </section>
-        </div>`;
+            </section>`;
+  };
 
-  // HTML Template untuk Mobile
-  mobileContainer.innerHTML = `
+  const buildMobileSection = (title, tracks, source, hasShowAll = false) => {
+    if (!tracks.length) return '';
+    return `
         <section class="playlist-section-mobile">
             <div class="playlist-header-mobile">
-                <h2>Top Charts</h2>
-                <div id="top-charts-controls-mobile" class="show-all-container">
-                     ${topCharts.length > 5 ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ""}
-                </div>
+                <h2>${title}</h2>
+                ${hasShowAll && tracks.length > 5 ? '<div class="show-all-container"><button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button></div>' : ''}
             </div>
-            <div id="top-charts-container-mobile" class="song-grid">
-                ${createSongGridHTML(topCharts, "topcharts")}
-            </div>
-        </section>
-        <section class="playlist-section-mobile">
-            <div class="playlist-header-mobile">
-                <h2>Koleksi Lokal</h2>
-            </div>
-            <div id="koleksi-container-mobile" class="song-grid">
-                ${createSongGridHTML(koleksi, "koleksi")}
+            <div class="song-grid">
+                ${createSongGridHTML(tracks, source)}
             </div>
         </section>`;
+  };
 
-  renderFloatingPlayer();
-};
-
-// Render Floating Player (Jika belum ada)
-export const renderFloatingPlayer = () => {
-  if (document.querySelector(".floating-player-container")) return;
-
-  const playerHTML = `
-        <div class="floating-player-container">
-            <div class="current-track-info">
-                <img id="current-track-art" src="https://placehold.co/60x60/333/fff?text=?" alt="Album Art">
-                <div class="track-details">
-                    <p id="current-track-title">Pilih sebuah lagu</p>
-                    <p id="current-track-artist">musiklo</p>
-                </div>
-            </div>
-            <div class="player-core">
-                <div class="player-controls">
-                    <button id="shuffle-button" title="Acak"><i class="fas fa-random"></i></button>
-                    <button id="prev-button" title="Sebelumnya"><i class="fas fa-step-backward"></i></button>
-                    <button id="play-pause-button" title="Mainkan/Jeda"><i id="play-pause-icon" class="fas fa-play-circle"></i></button>
-                    <button id="next-button" title="Berikutnya"><i class="fas fa-step-forward"></i></button>
-                    <button id="repeat-button" title="Ulangi"><i class="fas fa-redo"></i></button>
-                </div>
-                <div class="progress-container">
-                    <span id="current-time-display">0:00</span>
-                    <input type="range" id="progress-bar" value="0" step="1">
-                    <span id="total-time-display">0:00</span>
-                </div>
-            </div>
-            <div class="volume-container">
-                <div class="volume-control">
-                    <i class="fas fa-volume-high" id="volume-icon"></i>
-                    <input type="range" id="volume-bar" min="0" max="100" value="80">
-                </div>
-            </div>
+  const emptyGuideHTML = `
+        <div style="text-align:center; padding:3rem 1.5rem; color:var(--text-secondary);">
+            <i class="fas fa-cloud-arrow-up" style="font-size:2.5rem; color:var(--accent-primary); margin-bottom:1rem;"></i>
+            <h3 style="color:var(--text-primary); margin-bottom:0.5rem;">Belum Ada Lagu Dimuat</h3>
+            <p style="max-width:420px; margin:0 auto 1.25rem; font-size:0.9rem;">
+                Hubungkan folder <strong>Brich Cloud</strong> di <code>.env</code> atau klik <strong>Buat Playlist</strong> lalu tempel Share Link folder Brich Cloud (<code>/s/...</code>).
+            </p>
         </div>`;
 
-  DOM.mainContent.insertAdjacentHTML("beforeend", playerHTML);
+  const desktopSections =
+    buildDesktopSection('brich-cloud-section', `<i class="fas fa-cloud" style="color:var(--accent-primary); margin-right:0.5rem;"></i>${brichTitle}`, brichTracks, 'brich', true) +
+    buildDesktopSection('top-charts-section', 'Top Charts', topCharts, 'topcharts', true) +
+    buildDesktopSection('koleksi-section', 'Koleksi Lokal', koleksi, 'koleksi', false);
+
+  const mobileSections =
+    buildMobileSection(brichTitle, brichTracks, 'brich', true) +
+    buildMobileSection('Top Charts', topCharts, 'topcharts', true) +
+    buildMobileSection('Koleksi Lokal', koleksi, 'koleksi', false);
+
+  DOM.mainContent.innerHTML = `<div id="main-content-scroll-area">${desktopSections || emptyGuideHTML}</div>`;
+  mobileContainer.innerHTML = mobileSections || emptyGuideHTML;
 };
 
 // Render Halaman Library (Mobile)
@@ -151,12 +140,13 @@ export const renderLibraryPage = (playlists) => {
   } else {
     playlistsHTML = '<ul class="mobile-playlist-list">';
     playlists.forEach((p) => {
+      const safeName = escapeHtml(p.name);
       playlistsHTML += `
                 <li>
-                    <a href="#" class="user-playlist-link-mobile" data-name="${decodeHtml(p.name)}">
+                    <a href="#" class="user-playlist-link-mobile" data-name="${safeName}">
                         <div class="playlist-icon"><i class="fas fa-music"></i></div>
                         <div class="playlist-info">
-                            <span class="playlist-name">${decodeHtml(p.name)}</span>
+                            <span class="playlist-name">${safeName}</span>
                             <span class="playlist-count">${p.songs.length} Lagu</span>
                         </div>
                         <i class="fas fa-chevron-right" style="color:var(--text-secondary)"></i>
@@ -174,43 +164,144 @@ export const renderLibraryPage = (playlists) => {
                     <i class="fas fa-plus"></i> Buat Playlist
                 </button>
             </div>
+            <div class="library-actions-mobile">
+                <button id="export-playlists-btn-mobile" class="library-action-btn">
+                    <i class="fas fa-download"></i> Backup JSON
+                </button>
+                <button id="import-playlists-btn-mobile" class="library-action-btn">
+                    <i class="fas fa-upload"></i> Restore JSON
+                </button>
+            </div>
             ${playlistsHTML}
         </section>
     `;
-
-  renderFloatingPlayer();
 };
 
-// Render Hasil Pencarian
-export const renderSearchResults = (results, query) => {
+// Render Halaman Discover (Mood & Genre)
+export const renderDiscoverPage = () => {
   const mobileContainer = DOM.mainContentMobile;
-  const gridHTML = createSongGridHTML(results, "search");
+  const cardsHTML = DISCOVER_MOODS.map(m => `
+        <button class="discover-card" data-query="${escapeHtml(m.query)}" style="background: ${m.bg};">
+            <i class="fas ${m.icon}"></i>
+            <span>${escapeHtml(m.label)}</span>
+        </button>
+    `).join('');
 
   DOM.mainContent.innerHTML = `
         <div id="main-content-scroll-area">
             <section class="playlist-section-desktop">
-                <div class="playlist-header"><h2>Hasil untuk "${decodeHtml(query)}"</h2></div>
-                <div class="song-grid">${gridHTML}</div>
+                <div class="playlist-header">
+                    <h2>Discover Mood & Genre</h2>
+                </div>
+                <div class="discover-grid">${cardsHTML}</div>
+                <p style="color:var(--text-secondary); font-size:0.85rem; margin-top:1rem;">
+                    <i class="fas fa-keyboard"></i> Pintasan Keyboard: <strong>Space</strong> Play/Pause &bull; <strong>&larr;/&rarr;</strong> Geser 5 dtk &bull; <strong>&uarr;/&darr;</strong> Volume &bull; <strong>M</strong> Mute &bull; <strong>N/P</strong> Lagu Berikut/Sebelum &bull; <strong>/</strong> Cari
+                </p>
             </section>
         </div>`;
 
   mobileContainer.innerHTML = `
         <section class="playlist-section-mobile">
-            <h2>Hasil untuk "${decodeHtml(query)}"</h2>
-            <div class="song-grid">${gridHTML}</div>
+            <div class="playlist-header-mobile">
+                <h2>Discover</h2>
+            </div>
+            <div class="discover-grid">${cardsHTML}</div>
         </section>`;
+};
 
-  renderFloatingPlayer();
+// Render Halaman Riwayat Putar (Penuh)
+export const renderHistoryPage = (history) => {
+  const mobileContainer = DOM.mainContentMobile;
+  const gridHTML = history.length > 0
+    ? `<div class="song-grid">${createSongGridHTML(history, 'history')}</div>`
+    : '<p style="color:var(--text-secondary); padding: 1rem 0;">Belum ada riwayat lagu yang diputar.</p>';
+
+  const clearBtnHTML = history.length > 0
+    ? `<button id="clear-history-btn" style="background:#ff4444; color:white; border:none; padding:0.45rem 0.9rem; border-radius:20px; cursor:pointer; font-size:0.85rem;"><i class="fas fa-trash"></i> Bersihkan</button>`
+    : '';
+
+  DOM.mainContent.innerHTML = `
+        <div id="main-content-scroll-area">
+            <section class="playlist-section-desktop">
+                <div class="playlist-header">
+                    <h2>Riwayat Putar</h2>
+                    ${clearBtnHTML}
+                </div>
+                ${gridHTML}
+            </section>
+        </div>`;
+
+  mobileContainer.innerHTML = `
+        <section class="playlist-section-mobile">
+            <div class="playlist-header-mobile">
+                <h2>Riwayat Putar</h2>
+                ${clearBtnHTML}
+            </div>
+            ${gridHTML}
+        </section>`;
+};
+
+// Render Daftar Played di Sidebar Kanan
+export const renderPlayedSidebar = (history) => {
+  const listEl = document.getElementById('played-list');
+  if (!listEl) return;
+
+  if (!Array.isArray(history) || history.length === 0) {
+    listEl.innerHTML = '<li class="played-empty">Belum ada lagu diputar</li>';
+    return;
+  }
+
+  listEl.innerHTML = history.slice(0, 5).map((song, idx) => {
+    const title = safeText(song.title);
+    const artist = safeText(song.artist);
+    const fallbackThumb = song.videoId
+      ? `https://img.youtube.com/vi/${escapeHtml(song.videoId)}/hqdefault.jpg`
+      : './icons/icon.svg';
+    const thumb = escapeHtml(song.thumbnailUrl || fallbackThumb);
+    const relTime = escapeHtml(formatRelativeTime(song.playedAt));
+    return `
+        <li class="played-item" data-history-index="${idx}" title="Putar ${title}">
+            <img src="${thumb}" alt="${title}" loading="lazy">
+            <div class="played-details">
+                <p class="played-title">${title}</p>
+                <p class="played-artist">${artist}</p>
+            </div>
+            <p class="played-time">${relTime}</p>
+        </li>`;
+  }).join('');
+};
+
+// Render Hasil Pencarian
+export const renderSearchResults = (results, query) => {
+  const mobileContainer = DOM.mainContentMobile;
+  const safeQuery = escapeHtml(query);
+  const gridHTML = results.length > 0
+    ? `<div class="song-grid">${createSongGridHTML(results, "search")}</div>`
+    : '<p style="color:var(--text-secondary); padding: 1rem 0;">Tidak ada hasil yang ditemukan.</p>';
+
+  DOM.mainContent.innerHTML = `
+        <div id="main-content-scroll-area">
+            <section class="playlist-section-desktop">
+                <div class="playlist-header"><h2>Hasil untuk "${safeQuery}"</h2></div>
+                ${gridHTML}
+            </section>
+        </div>`;
+
+  mobileContainer.innerHTML = `
+        <section class="playlist-section-mobile">
+            <h2>Hasil untuk "${safeQuery}"</h2>
+            ${gridHTML}
+        </section>`;
 };
 
 // Render Halaman Playlist User
 export const renderPlaylistPage = (playlistName, songs) => {
     const mobileContainer = DOM.mainContentMobile;
-    // Pass showDelete = true
+    const safeName = escapeHtml(playlistName);
     const gridHTML = createSongGridHTML(songs, `user-playlist-${playlistName}`, -1, true);
 
     const deleteButtonHTML = `
-        <button id="delete-playlist-btn" style="margin-left:auto; background:#ff4444; color:white; border:none; padding:0.5rem 1rem; border-radius:20px; cursor:pointer;" title="Hapus Playlist Ini">
+        <button id="delete-playlist-btn" data-playlist-name="${safeName}" style="margin-left:auto; background:#ff4444; color:white; border:none; padding:0.5rem 1rem; border-radius:20px; cursor:pointer;" title="Hapus Playlist Ini">
             <i class="fas fa-trash"></i> <span class="hide-on-mobile">Hapus</span>
         </button>
     `;
@@ -223,7 +314,7 @@ export const renderPlaylistPage = (playlistName, songs) => {
                     <button id="back-to-home-desktop-btn" class="back-button-desktop" style="background:none; border:none; color:var(--text-primary); font-size:1.5rem; cursor:pointer;" title="Kembali ke Home">
                         <i class="fas fa-arrow-left"></i>
                     </button>
-                    <h2 style="margin:0;">Playlist: ${decodeHtml(playlistName)}</h2>
+                    <h2 style="margin:0;">Playlist: ${safeName}</h2>
                     ${deleteButtonHTML}
                 </div>
                 ${songs.length === 0 ? '<p style="color:var(--text-secondary)">Belum ada lagu di playlist ini.</p>' : `<div class="song-grid">${gridHTML}</div>`}
@@ -238,27 +329,40 @@ export const renderPlaylistPage = (playlistName, songs) => {
                     <button id="back-to-library-btn" style="background:none; border:none; color:var(--text-primary); font-size:1.2rem; cursor:pointer;">
                         <i class="fas fa-arrow-left"></i>
                     </button>
-                    <h2 style="margin:0; font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;">${decodeHtml(playlistName)}</h2>
+                    <h2 style="margin:0; font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;">${safeName}</h2>
                 </div>
-                <button id="delete-playlist-btn-mobile" style="background:none; color:#ff4444; border:none; font-size:1.2rem; cursor:pointer;">
+                <button id="delete-playlist-btn-mobile" data-playlist-name="${safeName}" style="background:none; color:#ff4444; border:none; font-size:1.2rem; cursor:pointer;">
                     <i class="fas fa-trash"></i>
                 </button>
             </div>
              ${songs.length === 0 ? '<p style="color:var(--text-secondary); padding: 1rem;">Belum ada lagu di playlist ini.</p>' : `<div class="song-grid">${gridHTML}</div>`}
         </section>`;
-
-    renderFloatingPlayer();
 };
 
-// Update Tampilan Lirik
+// Update Tampilan Lirik Desktop & Mobile (aman dari race condition saat cepat ganti lagu)
+let latestLyricsRequestId = 0;
 export const updateLyricsDisplay = async (artist, title) => {
-  if (!DOM.lyricsText) return;
+  const requestId = ++latestLyricsRequestId;
+  const decodedTitle = decodeHtml(title);
+  const decodedArtist = decodeHtml(artist);
+  const cleanedTitle = cleanSongTitle(decodedTitle);
+  const loadingMsg = `Mencari lirik untuk "${cleanedTitle}"...`;
 
-  const cleanedTitle = cleanSongTitle(title);
-  DOM.lyricsText.textContent = `Mencari lirik untuk "${cleanedTitle}"...`;
+  const mobileLyricsText = document.getElementById('lyrics-text-mobile');
+  const mobileLyricsTitle = document.getElementById('lyrics-modal-title');
+  const mobileLyricsArtist = document.getElementById('lyrics-modal-artist');
 
-  const lyrics = await fetchLyrics(artist, cleanedTitle);
-  DOM.lyricsText.textContent = lyrics || "Lirik untuk lagu ini tidak tersedia.";
+  if (DOM.lyricsText) DOM.lyricsText.textContent = loadingMsg;
+  if (mobileLyricsText) mobileLyricsText.textContent = loadingMsg;
+  if (mobileLyricsTitle) mobileLyricsTitle.textContent = decodedTitle || 'Lirik';
+  if (mobileLyricsArtist) mobileLyricsArtist.textContent = decodedArtist || '';
+
+  const lyrics = await fetchLyrics(decodedArtist, cleanedTitle);
+  if (requestId !== latestLyricsRequestId) return; // Abaikan response lagu lama
+
+  const finalLyrics = lyrics || 'Lirik untuk lagu ini tidak tersedia.';
+  if (DOM.lyricsText) DOM.lyricsText.textContent = finalLyrics;
+  if (mobileLyricsText) mobileLyricsText.textContent = finalLyrics;
 };
 
 // Tampilkan Loading
@@ -268,23 +372,28 @@ export const showLoader = () => {
   DOM.mainContentMobile.innerHTML = loaderHTML;
 };
 
-// Toast Notification System
+// Toast Notification System (aman dari XSS via textContent)
 export const showToast = (message, type = 'success') => {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    
+
     let iconClass = 'fa-info-circle';
     if (type === 'success') iconClass = 'fa-check-circle';
     if (type === 'error') iconClass = 'fa-exclamation-circle';
 
-    toast.innerHTML = `
-        <i class="fas ${iconClass}"></i>
-        <span style="font-size:0.9rem; font-weight:500;">${message}</span>
-    `;
+    const icon = document.createElement('i');
+    icon.className = `fas ${iconClass}`;
 
+    const textSpan = document.createElement('span');
+    textSpan.style.fontSize = '0.9rem';
+    textSpan.style.fontWeight = '500';
+    textSpan.textContent = message;
+
+    toast.appendChild(icon);
+    toast.appendChild(textSpan);
     container.appendChild(toast);
 
     // Auto remove after 3 seconds

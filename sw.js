@@ -1,56 +1,65 @@
-const CACHE_NAME = 'musiklo-v1';
-const ASSETS_TO_CACHE = [
+const CACHE_NAME = 'musiklo-v2';
+const CORE_ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './manifest.json',
+  './icons/icon.svg',
   './js/api.js',
   './js/player.js',
   './js/theme.js',
   './js/ui.js',
-  './js/utils.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css'
+  './js/utils.js'
 ];
 
-// Install Event
+// Install: pre-cache core assets & langsung aktifkan SW baru
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('[Service Worker] Caching all assets');
-        return cache.addAll(ASSETS_TO_CACHE);
-      })
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
-// Activate Event (Cleanup old caches)
+// Activate: bersihkan cache lama & ambil alih semua tab terbuka
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            console.log('[Service Worker] Clearing old cache');
-            return caches.delete(cache);
-          }
-        })
-      );
-    })
+    caches.keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames.map((cache) => {
+            if (cache !== CACHE_NAME) {
+              return caches.delete(cache);
+            }
+          })
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
-// Fetch Event (Network First, fallback to Cache)
-// Kita pakai Network First untuk data API, tapi Cache First untuk aset statis?
-// Sederhana: Stale-while-revalidate atau Cache First untuk statis.
+// Fetch: Network-First untuk aset same-origin, lewati API & external media
 self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  // Jangan intercept Netlify Functions atau domain eksternal (YouTube, Google Fonts, CDN)
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/.netlify/functions/')) {
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        // Cache hit - return response
-        if (response) {
-          return response;
+    fetch(request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.ok) {
+          const responseClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
         }
-        return fetch(event.request);
+        return networkResponse;
       })
+      .catch(() => caches.match(request))
   );
 });

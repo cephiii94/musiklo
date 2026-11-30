@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Musiklo - Dengarkan Musik Favoritmu</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎵</text></svg>">
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
     
     <link rel="stylesheet" href="style.css">
     
@@ -16,7 +16,7 @@
     
     <!-- PWA Manifest -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#121212">
+    <meta name="theme-color" content="#6495ed">
 </head>
 <body>
 
@@ -54,20 +54,20 @@
             <nav class="main-nav">
                 <p class="nav-heading">Menu</p>
                 <ul>
-                    <li class="active"><a href="#"><i class="fas fa-home"></i> Home</a></li>
-                    <li><a href="#"><i class="fas fa-compass"></i> Discover</a></li>
-                    <li><a href="#"><i class="fas fa-stream"></i> Browse</a></li>
+                    <li class="active" data-nav="home"><a href="#"><i class="fas fa-home"></i> Home</a></li>
+                    <li data-nav="discover"><a href="#"><i class="fas fa-compass"></i> Discover</a></li>
+                    <li data-nav="history"><a href="#"><i class="fas fa-clock-rotate-left"></i> Riwayat</a></li>
                 </ul>
             </nav>
             
             <nav class="library-nav">
                 <p class="nav-heading">Library</p>
                 <ul>
-                    <li><a href="#"><i class="fas fa-compact-disc"></i> Albums</a></li>
-                    <li><a href="#"><i class="fas fa-music"></i> Songs</a></li>
-                    <li><a href="#"><i class="fas fa-users"></i> Artists</a></li>
                     <li id="create-playlist-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-plus-square"></i> Buat Playlist</a></li>
+                    <li id="export-playlists-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-download"></i> Backup Playlist</a></li>
+                    <li id="import-playlists-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-upload"></i> Restore Playlist</a></li>
                 </ul>
+                <input type="file" id="import-playlists-input" accept="application/json,.json" class="hidden">
                 
                 <p class="nav-heading" style="margin-top: 1.5rem;">My Playlists</p>
                 <ul id="user-playlists-container">
@@ -105,7 +105,7 @@
                         <h4 id="now-playing-card-title">Pilih Lagu</h4>
                         <p id="now-playing-card-artist">Player Ready</p>
                      </div>
-                     <button class="add-btn"><i class="fas fa-plus"></i></button>
+                     <button id="add-current-to-playlist-btn" class="add-btn" title="Simpan ke Playlist"><i class="fas fa-plus"></i></button>
                  </div>
             </div>
 
@@ -122,31 +122,57 @@
             <section class="tags-section">
                 <h3>Tags</h3>
                 <div class="tags-container">
-                    <span class="tag">Acoustic</span>
-                    <span class="tag">Piano Jazz</span>
-                    <span class="tag active">Jazz</span>
-                    <span class="tag">Indie Pop</span>
+                    <span class="tag" data-query="Pop Indonesia hits">Pop Indo</span>
+                    <span class="tag" data-query="Acoustic chill music">Acoustic</span>
+                    <span class="tag" data-query="Jazz relaxing music">Jazz</span>
+                    <span class="tag" data-query="Lofi hip hop chill">Lo-Fi</span>
+                    <span class="tag" data-query="Indie Pop Indonesia">Indie Pop</span>
+                    <span class="tag" data-query="Rock classics hits">Rock</span>
                 </div>
             </section>
 
             <section class="played-section">
                 <div class="section-header">
                     <h3>Played</h3>
-                    <a href="#" class="see-all-link">See all</a>
+                    <a href="#" id="see-all-played-link" class="see-all-link">See all</a>
                 </div>
-                <ul class="played-list">
-                    <li>
-                        <img src="https://placehold.co/50x50/89cff0/FFFFFF?text=TS" alt="Art">
-                        <div class="played-details">
-                            <p class="played-title">Blank Space</p>
-                            <p class="played-artist">Taylor Swift</p>
-                        </div>
-                        <p class="played-time">4m</p>
-                    </li>
+                <ul class="played-list" id="played-list">
+                    <li class="played-empty">Belum ada lagu diputar</li>
                 </ul>
             </section>
         </aside>
 
+    </div>
+
+    <!-- Desktop Floating Player (Permanen di luar main-content agar state tidak reset saat pindah halaman) -->
+    <div class="floating-player-container">
+        <div class="current-track-info">
+            <img id="current-track-art" src="https://placehold.co/60x60/333/fff?text=?" alt="Album Art">
+            <div class="track-details">
+                <p id="current-track-title">Pilih sebuah lagu</p>
+                <p id="current-track-artist">musiklo</p>
+            </div>
+        </div>
+        <div class="player-core">
+            <div class="player-controls">
+                <button id="shuffle-button" title="Acak"><i class="fas fa-random"></i></button>
+                <button id="prev-button" title="Sebelumnya"><i class="fas fa-step-backward"></i></button>
+                <button id="play-pause-button" title="Mainkan/Jeda"><i id="play-pause-icon" class="fas fa-play-circle"></i></button>
+                <button id="next-button" title="Berikutnya"><i class="fas fa-step-forward"></i></button>
+                <button id="repeat-button" title="Ulangi"><i class="fas fa-redo"></i></button>
+            </div>
+            <div class="progress-container">
+                <span id="current-time-display">0:00</span>
+                <input type="range" id="progress-bar" value="0" step="1">
+                <span id="total-time-display">0:00</span>
+            </div>
+        </div>
+        <div class="volume-container">
+            <div class="volume-control">
+                <i class="fas fa-volume-high" id="volume-icon" title="Bisukan/Bunyikan"></i>
+                <input type="range" id="volume-bar" min="0" max="100" value="80">
+            </div>
+        </div>
     </div>
 
     <div class="player-container-mobile hidden">
@@ -160,9 +186,11 @@
             </div>
             
             <div class="player-controls-mobile">
+                <button id="lyrics-button-mobile" class="secondary-control-mobile" title="Lihat Lirik"><i class="fas fa-microphone-lines"></i></button>
                 <button id="prev-button-mobile" title="Sebelumnya"><i class="fas fa-step-backward"></i></button>
                 <button id="play-pause-button-mobile" title="Mainkan"><i id="play-pause-icon-mobile" class="fas fa-play-circle"></i></button>
                 <button id="next-button-mobile" title="Selanjutnya"><i class="fas fa-step-forward"></i></button>
+                <button id="add-current-mobile-btn" class="secondary-control-mobile" title="Simpan ke Playlist"><i class="fas fa-plus"></i></button>
             </div>
 
             <div class="progress-bar-container-mobile">
@@ -199,14 +227,27 @@
             <form id="playlist-form">
                 <div class="form-group">
                     <label for="playlist-name">Nama Playlist</label>
-                    <input type="text" id="playlist-name" placeholder="Contoh: Lagu Galau" required>
+                    <input type="text" id="playlist-name" list="existing-playlists-datalist" placeholder="Contoh: Lagu Galau (otomatis jika folder Brich Cloud)">
+                    <datalist id="existing-playlists-datalist"></datalist>
                 </div>
                 <div class="form-group">
-                    <label for="playlist-link">Link YouTube</label>
-                    <input type="url" id="playlist-link" placeholder="https://www.youtube.com/watch?v=..." required>
+                    <label for="playlist-link">Link Brich Cloud (/s/...) atau YouTube</label>
+                    <input type="url" id="playlist-link" placeholder="https://cloud.brich.id/s/... atau link YouTube / .mp3" required>
                 </div>
                 <button type="submit" class="submit-btn">Simpan</button>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Lirik Mobile -->
+    <div id="lyrics-modal" class="modal hidden">
+        <div class="modal-content lyrics-modal-content">
+            <span id="close-lyrics-modal" class="close-button">&times;</span>
+            <h2 id="lyrics-modal-title">Lirik</h2>
+            <p id="lyrics-modal-artist" class="lyrics-modal-artist"></p>
+            <div class="lyrics-modal-body">
+                <p id="lyrics-text-mobile">Pilih lagu untuk melihat lirik...</p>
+            </div>
         </div>
     </div>
 

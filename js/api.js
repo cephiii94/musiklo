@@ -1,4 +1,14 @@
 // js/api.js
+export const fetchBrichCatalog = async (token = '') => {
+    const query = token ? `?token=${encodeURIComponent(token)}` : '';
+    const response = await fetch(`/.netlify/functions/brich-music${query}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.message || 'Gagal memuat musik dari Brich Cloud');
+    }
+    return data;
+};
+
 export const fetchTopCharts = async () => {
     const response = await fetch('/.netlify/functions/topcharts');
     if (!response.ok) throw new Error('Gagal memuat Top Charts');

@@ -10,6 +10,11 @@ export class ThemeManager {
         document.body.classList.remove('light-mode', 'dark-mode');
         document.body.classList.add(theme);
         localStorage.setItem('musiklo-theme', theme);
+
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+            themeMeta.setAttribute('content', theme === 'dark-mode' ? '#1e1b2e' : '#6495ed');
+        }
         
         const sunIcons = document.querySelectorAll('.theme-toggle-button .fa-sun');
         const moonIcons = document.querySelectorAll('.theme-toggle-button .fa-moon');
