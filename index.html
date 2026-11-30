@@ -287,17 +287,40 @@
         </div>
     </div>
 
+    <!-- Modal Ganti Nama Playlist -->
+    <div id="rename-playlist-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 400px;">
+            <span id="close-rename-modal" class="close-button">&times;</span>
+            <h2>Ganti Nama Playlist</h2>
+            <form id="rename-playlist-form">
+                <div class="form-group">
+                    <label for="rename-playlist-input">Nama Baru</label>
+                    <input type="text" id="rename-playlist-input" placeholder="Masukkan nama playlist baru" maxlength="80" required>
+                </div>
+                <button type="submit" class="submit-btn">Simpan Perubahan</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Custom Confirm Modal -->
     <div id="confirm-modal" class="modal hidden">
         <div class="modal-content" style="max-width: 400px; text-align: center;">
             <h3 id="confirm-title">Konfirmasi</h3>
-            <p id="confirm-message" style="margin-bottom: 2rem;">Apakah Anda yakin?</p>
+            <p id="confirm-message" style="margin-bottom: 1.5rem;">Apakah Anda yakin?</p>
+            <div id="confirm-pin-group" class="form-group hidden" style="text-align: left; margin-bottom: 1.25rem;">
+                <label for="confirm-pin-input">PIN Admin</label>
+                <input type="password" id="confirm-pin-input" inputmode="numeric" placeholder="Masukkan PIN Admin" autocomplete="off">
+            </div>
             <div style="display: flex; justify-content: center; gap: 1rem;">
                 <button id="confirm-cancel-btn" class="submit-btn" style="background:#555;">Batal</button>
                 <button id="confirm-yes-btn" class="submit-btn" style="background:#ff4444;">Ya, Hapus</button>
             </div>
         </div>
     </div>
+
+    <!-- Song Context Menu (Titik Tiga) -->
+    <div id="song-menu-backdrop" class="song-menu-backdrop hidden"></div>
+    <div id="song-context-menu" class="song-context-menu hidden" role="menu"></div>
 
     <!-- Toast Container -->
     <div id="toast-container" class="toast-container"></div>

@@ -53,9 +53,7 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
             : './icons/icon.svg';
         const thumb = escapeHtml(song.thumbnailUrl || fallbackThumb);
 
-        const deleteBtnHTML = showDelete ?
-            `<button class="remove-song-btn" data-index="${index}" data-playlist="${safePlaylistName}" title="Hapus dari playlist" style="position:absolute; top:5px; right:5px; background:rgba(0,0,0,0.6); color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer;"><i class="fas fa-times"></i></button>`
-            : '';
+        const menuBtnHTML = `<button type="button" class="song-menu-btn" data-index="${index}" data-playlist="${safePlaylistName}" title="Opsi lagu" aria-label="Opsi lagu"><i class="fas fa-ellipsis-vertical"></i></button>`;
 
         gridHTML += `
             <div class="song-item-grid ${hiddenClass}" 
@@ -63,7 +61,7 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
                  data-playlist="${safePlaylistName}" 
                  data-song-key="${songKey}"
                  style="position:relative;">
-                ${deleteBtnHTML}
+                ${menuBtnHTML}
                 <img src="${thumb}" alt="${title}" loading="lazy">
                 <p class="title" title="${title}">${title}</p>
                 <p class="artist">${artist}</p>
@@ -155,7 +153,7 @@ export const renderLibraryPage = (playlists) => {
       '<p style="color:var(--text-secondary); text-align:center; padding:2rem;">Belum ada playlist. Buat satu sekarang!</p>';
   } else {
     playlistsHTML = '<ul class="mobile-playlist-list">';
-    playlists.forEach((p) => {
+    playlists.forEach((p, idx) => {
       const safeName = escapeHtml(p.name);
       playlistsHTML += `
                 <li>
@@ -165,8 +163,10 @@ export const renderLibraryPage = (playlists) => {
                             <span class="playlist-name">${safeName}</span>
                             <span class="playlist-count">${p.songs.length} Lagu</span>
                         </div>
-                        <i class="fas fa-chevron-right" style="color:var(--text-secondary)"></i>
                     </a>
+                    <button type="button" class="playlist-item-menu-btn" data-playlist-name="${safeName}" data-playlist-index="${idx}" title="Opsi Playlist" aria-label="Opsi Playlist">
+                        <i class="fas fa-ellipsis-vertical"></i>
+                    </button>
                 </li>`;
     });
     playlistsHTML += "</ul>";
@@ -316,22 +316,31 @@ export const renderPlaylistPage = (playlistName, songs) => {
     const safeName = escapeHtml(playlistName);
     const gridHTML = createSongGridHTML(songs, `user-playlist-${playlistName}`, -1, true);
 
-    const deleteButtonHTML = `
-        <button id="delete-playlist-btn" data-playlist-name="${safeName}" style="margin-left:auto; background:#ff4444; color:white; border:none; padding:0.5rem 1rem; border-radius:20px; cursor:pointer;" title="Hapus Playlist Ini">
-            <i class="fas fa-trash"></i> <span class="hide-on-mobile">Hapus</span>
-        </button>
+    const desktopActionsHTML = `
+        <div class="playlist-header-actions">
+            <button type="button" class="playlist-action-pill rename-playlist-trigger" data-playlist-name="${safeName}" title="Ganti Nama Playlist">
+                <i class="fas fa-pen"></i> Edit
+            </button>
+            ${songs.length > 1 ? `
+            <button type="button" class="playlist-action-pill sort-playlist-trigger" data-playlist-name="${safeName}" title="Urutkan Lagu">
+                <i class="fas fa-arrow-up-wide-short"></i> Urutkan
+            </button>` : ''}
+            <button type="button" id="delete-playlist-btn" class="playlist-action-pill danger" data-playlist-name="${safeName}" title="Hapus Playlist Ini">
+                <i class="fas fa-trash"></i> Hapus
+            </button>
+        </div>
     `;
 
     // Desktop
     DOM.mainContent.innerHTML = `
         <div id="main-content-scroll-area">
             <section class="playlist-section-desktop">
-                <div class="playlist-header" style="display: flex; align-items: center; gap: 1rem;">
+                <div class="playlist-header" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <button id="back-to-home-desktop-btn" class="back-button-desktop" style="background:none; border:none; color:var(--text-primary); font-size:1.5rem; cursor:pointer;" title="Kembali ke Home">
                         <i class="fas fa-arrow-left"></i>
                     </button>
                     <h2 style="margin:0;">Playlist: ${safeName}</h2>
-                    ${deleteButtonHTML}
+                    ${desktopActionsHTML}
                 </div>
                 ${songs.length === 0 ? '<p style="color:var(--text-secondary)">Belum ada lagu di playlist ini.</p>' : `<div class="song-grid">${gridHTML}</div>`}
             </section>
@@ -340,15 +349,15 @@ export const renderPlaylistPage = (playlistName, songs) => {
     // Mobile
     mobileContainer.innerHTML = `
         <section class="playlist-section-mobile">
-            <div class="playlist-header-mobile" style="display: flex; align-items: center; gap: 1rem; justify-content: space-between;">
-                <div style="display:flex; align-items:center; gap:0.5rem;">
+            <div class="playlist-header-mobile" style="display: flex; align-items: center; gap: 0.5rem; justify-content: space-between;">
+                <div style="display:flex; align-items:center; gap:0.5rem; min-width:0;">
                     <button id="back-to-library-btn" style="background:none; border:none; color:var(--text-primary); font-size:1.2rem; cursor:pointer;">
                         <i class="fas fa-arrow-left"></i>
                     </button>
-                    <h2 style="margin:0; font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px;">${safeName}</h2>
+                    <h2 style="margin:0; font-size:1.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:210px;">${safeName}</h2>
                 </div>
-                <button id="delete-playlist-btn-mobile" data-playlist-name="${safeName}" style="background:none; color:#ff4444; border:none; font-size:1.2rem; cursor:pointer;">
-                    <i class="fas fa-trash"></i>
+                <button type="button" class="playlist-item-menu-btn playlist-page-menu-btn" data-playlist-name="${safeName}" title="Opsi Playlist" aria-label="Opsi Playlist">
+                    <i class="fas fa-ellipsis-vertical"></i>
                 </button>
             </div>
              ${songs.length === 0 ? '<p style="color:var(--text-secondary); padding: 1rem;">Belum ada lagu di playlist ini.</p>' : `<div class="song-grid">${gridHTML}</div>`}

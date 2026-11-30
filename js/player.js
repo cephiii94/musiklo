@@ -337,6 +337,38 @@ export class MusicPlayer {
         this.playAt(prevIndex);
     }
 
+    playNext(song) {
+        if (!song) return false;
+        const songKey = getSongKey(song);
+        if (!songKey) return false;
+
+        // Jika belum ada playlist aktif, langsung jadikan playlist dan putar
+        if (this.playlist.length === 0 || this.currentIndex === -1) {
+            this.loadPlaylist([song], 'queue', true);
+            this.playAt(0);
+            return true;
+        }
+
+        const currentSong = this.getCurrentSong();
+        if (getSongKey(currentSong) === songKey) {
+            // Jika sama dengan lagu yang sedang diputar, sisipkan salinan tepat setelahnya
+            this.playlist.splice(this.currentIndex + 1, 0, song);
+            return true;
+        }
+
+        // Hapus kemunculan lain agar tidak duplikat, lalu sesuaikan currentIndex
+        const existingIdx = this.playlist.findIndex(s => getSongKey(s) === songKey);
+        if (existingIdx !== -1) {
+            this.playlist.splice(existingIdx, 1);
+            if (existingIdx < this.currentIndex) {
+                this.currentIndex -= 1;
+            }
+        }
+
+        this.playlist.splice(this.currentIndex + 1, 0, song);
+        return true;
+    }
+
     toggleShuffle() {
         this.isShuffle = !this.isShuffle;
         if (this.originalPlaylist.length === 0) return this.isShuffle;

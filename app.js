@@ -19,6 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let playedHistory = [];
     let isInitialDataLoaded = false;
     let pendingQuickAddSong = null;
+    let currentOpenPlaylistName = null;
+    let renameTargetPlaylist = null;
 
     const MAX_HISTORY_ITEMS = 20;
 
@@ -159,6 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const goHome = () => {
+        currentOpenPlaylistName = null;
         setDesktopActiveNav('home');
         if (isInitialDataLoaded) {
             UI.renderHomePage(topChartsData, koleksiData, brichCatalog);
@@ -206,21 +209,23 @@ document.addEventListener('DOMContentLoaded', () => {
         syncHighlightCurrentSong();
     };
 
-    // Fungsi Handle Klik Lagu
-    const handleSongClick = (index, source) => {
-        let playlistToLoad = [];
-
-        if (source === 'brich') playlistToLoad = brichCatalog.tracks;
-        else if (source === 'topcharts') playlistToLoad = topChartsData;
-        else if (source === 'koleksi') playlistToLoad = koleksiData;
-        else if (source === 'search') playlistToLoad = currentSearchResults;
-        else if (source === 'history') playlistToLoad = playedHistory;
-        else if (source && source.startsWith('user-playlist-')) {
+    const getPlaylistBySource = (source) => {
+        if (source === 'brich') return brichCatalog.tracks;
+        if (source === 'topcharts') return topChartsData;
+        if (source === 'koleksi') return koleksiData;
+        if (source === 'search') return currentSearchResults;
+        if (source === 'history') return playedHistory;
+        if (source && source.startsWith('user-playlist-')) {
             const playlistName = source.slice('user-playlist-'.length);
             const target = userPlaylistsData.find(p => p.name === playlistName);
-            if (target) playlistToLoad = target.songs;
+            return target ? target.songs : [];
         }
+        return [];
+    };
 
+    // Fungsi Handle Klik Lagu
+    const handleSongClick = (index, source) => {
+        const playlistToLoad = getPlaylistBySource(source);
         const selectedSong = playlistToLoad[index];
         if (!selectedSong) return;
 
@@ -398,7 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const container = document.getElementById('user-playlists-container');
         if (container) {
             container.innerHTML = '';
-            userPlaylistsData.forEach(playlist => {
+            userPlaylistsData.forEach((playlist, idx) => {
                 const li = document.createElement('li');
                 const a = document.createElement('a');
                 a.href = '#';
@@ -410,7 +415,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 a.appendChild(icon);
                 a.appendChild(document.createTextNode(` ${playlist.name}`));
+
+                const menuBtn = document.createElement('button');
+                menuBtn.type = 'button';
+                menuBtn.className = 'playlist-item-menu-btn';
+                menuBtn.dataset.playlistName = playlist.name;
+                menuBtn.dataset.playlistIndex = String(idx);
+                menuBtn.title = 'Opsi Playlist';
+                menuBtn.setAttribute('aria-label', 'Opsi Playlist');
+                menuBtn.innerHTML = '<i class="fas fa-ellipsis-vertical"></i>';
+
                 li.appendChild(a);
+                li.appendChild(menuBtn);
                 container.appendChild(li);
             });
         }
@@ -533,14 +549,112 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const refreshMobileLibraryIfOpen = () => {
+        if (document.querySelector('.library-section-mobile')) {
+            UI.renderLibraryPage(userPlaylistsData);
+        }
+    };
+
     const openUserPlaylist = (playlistName) => {
         const playlist = userPlaylistsData.find(p => p.name === playlistName);
         if (playlist) {
+            currentOpenPlaylistName = playlistName;
             UI.renderPlaylistPage(playlistName, playlist.songs);
             syncHighlightCurrentSong();
         } else {
             UI.showToast('Playlist tidak ditemukan.', 'error');
         }
+    };
+
+    const openRenamePlaylistModal = (playlistName) => {
+        const renameModal = document.getElementById('rename-playlist-modal');
+        const renameInput = document.getElementById('rename-playlist-input');
+        if (!renameModal || !renameInput) return;
+        renameTargetPlaylist = playlistName;
+        renameInput.value = playlistName;
+        renameModal.classList.remove('hidden');
+        renameInput.focus();
+        renameInput.select();
+    };
+
+    const confirmDeletePlaylist = (playlistName) => {
+        showConfirmModal(
+            'Hapus Playlist',
+            `Yakin ingin menghapus playlist "${playlistName}"?`,
+            () => {
+                userPlaylistsData = userPlaylistsData.filter(p => p.name !== playlistName);
+                saveUserPlaylists();
+                UI.showToast(`Playlist "${playlistName}" dihapus.`, 'info');
+                if (currentOpenPlaylistName === playlistName) {
+                    currentOpenPlaylistName = null;
+                    if (window.innerWidth < 1024) {
+                        UI.renderLibraryPage(userPlaylistsData);
+                    } else {
+                        goHome();
+                    }
+                } else {
+                    refreshMobileLibraryIfOpen();
+                }
+            }
+        );
+    };
+
+    const movePlaylistInList = (playlistName, direction) => {
+        const idx = userPlaylistsData.findIndex(p => p.name === playlistName);
+        const targetIdx = idx + direction;
+        if (idx === -1 || targetIdx < 0 || targetIdx >= userPlaylistsData.length) return;
+        const [moved] = userPlaylistsData.splice(idx, 1);
+        userPlaylistsData.splice(targetIdx, 0, moved);
+        saveUserPlaylists();
+        refreshMobileLibraryIfOpen();
+        UI.showToast(`Urutan playlist "${playlistName}" diperbarui.`, 'info');
+    };
+
+    const sortPlaylistSongs = (playlistName, sortType) => {
+        const playlist = userPlaylistsData.find(p => p.name === playlistName);
+        if (!playlist || playlist.songs.length < 2) return;
+
+        const cleanStr = (v) => UI.decodeHtml(v || '').toLowerCase();
+        let label = '';
+
+        if (sortType === 'title-asc') {
+            playlist.songs.sort((a, b) => cleanStr(a.title).localeCompare(cleanStr(b.title), 'id'));
+            label = 'Judul A → Z';
+        } else if (sortType === 'title-desc') {
+            playlist.songs.sort((a, b) => cleanStr(b.title).localeCompare(cleanStr(a.title), 'id'));
+            label = 'Judul Z → A';
+        } else if (sortType === 'artist-asc') {
+            playlist.songs.sort((a, b) =>
+                cleanStr(a.artist).localeCompare(cleanStr(b.artist), 'id') ||
+                cleanStr(a.title).localeCompare(cleanStr(b.title), 'id')
+            );
+            label = 'Artis A → Z';
+        } else if (sortType === 'reverse') {
+            playlist.songs.reverse();
+            label = 'Urutan dibalik';
+        }
+
+        saveUserPlaylists();
+        if (currentOpenPlaylistName === playlistName) {
+            UI.renderPlaylistPage(playlistName, playlist.songs);
+            syncHighlightCurrentSong();
+        }
+        UI.showToast(`Playlist diurutkan: ${label}`, 'success');
+    };
+
+    const moveSongInPlaylist = (playlistName, fromIdx, toIdx) => {
+        const playlist = userPlaylistsData.find(p => p.name === playlistName);
+        if (!playlist) return;
+        if (fromIdx < 0 || fromIdx >= playlist.songs.length || toIdx < 0 || toIdx >= playlist.songs.length || fromIdx === toIdx) return;
+
+        const [moved] = playlist.songs.splice(fromIdx, 1);
+        playlist.songs.splice(toIdx, 0, moved);
+        saveUserPlaylists();
+        if (currentOpenPlaylistName === playlistName) {
+            UI.renderPlaylistPage(playlistName, playlist.songs);
+            syncHighlightCurrentSong();
+        }
+        UI.showToast(`Urutan "${UI.decodeHtml(moved.title)}" diperbarui.`, 'info');
     };
 
     const setupPlaylistListeners = () => {
@@ -552,6 +666,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const addYtModal = document.getElementById('add-yt-modal');
         const btnCloseAddYt = document.getElementById('close-add-yt-modal');
         const addYtForm = document.getElementById('add-yt-form');
+        const renameModal = document.getElementById('rename-playlist-modal');
+        const btnCloseRename = document.getElementById('close-rename-modal');
+        const renameForm = document.getElementById('rename-playlist-form');
         const importInput = document.getElementById('import-playlists-input');
 
         if (btnClose && modal) {
@@ -566,6 +683,53 @@ document.addEventListener('DOMContentLoaded', () => {
             btnCloseAddYt.addEventListener('click', () => addYtModal.classList.add('hidden'));
         }
 
+        if (btnCloseRename && renameModal) {
+            btnCloseRename.addEventListener('click', () => renameModal.classList.add('hidden'));
+        }
+
+        if (renameForm) {
+            renameForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('rename-playlist-input');
+                const newName = (input?.value || '').trim();
+                const oldName = renameTargetPlaylist;
+
+                if (!oldName || !newName) return;
+                if (newName === oldName) {
+                    renameModal?.classList.add('hidden');
+                    return;
+                }
+
+                const duplicate = userPlaylistsData.some(
+                    p => p.name.toLowerCase() === newName.toLowerCase() && p.name !== oldName
+                );
+                if (duplicate) {
+                    UI.showToast(`Playlist "${newName}" sudah ada.`, 'error');
+                    return;
+                }
+
+                const target = userPlaylistsData.find(p => p.name === oldName);
+                if (target) {
+                    target.name = newName;
+                    if (loadedSource === `user-playlist-${oldName}`) {
+                        loadedSource = `user-playlist-${newName}`;
+                        player.currentSource = loadedSource;
+                    }
+                    saveUserPlaylists();
+                    if (currentOpenPlaylistName === oldName) {
+                        currentOpenPlaylistName = newName;
+                        UI.renderPlaylistPage(newName, target.songs);
+                        syncHighlightCurrentSong();
+                    } else {
+                        refreshMobileLibraryIfOpen();
+                    }
+                    UI.showToast(`Nama playlist diubah menjadi "${newName}".`, 'success');
+                }
+                renameTargetPlaylist = null;
+                renameModal?.classList.add('hidden');
+            });
+        }
+
         if (importInput) {
             importInput.addEventListener('change', async (e) => {
                 const file = e.target.files?.[0];
@@ -578,6 +742,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.target === modal) modal.classList.add('hidden');
             if (e.target === lyricsModal) lyricsModal.classList.add('hidden');
             if (e.target === addYtModal) addYtModal.classList.add('hidden');
+            if (e.target === renameModal) renameModal.classList.add('hidden');
         });
 
         // === LIVE PREVIEW & SUBMIT MODAL TAMBAH LAGU YOUTUBE ===
@@ -881,27 +1046,52 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // === 6. CUSTOM MODAL HELPER ===
-    const showConfirmModal = (title, message, onConfirm) => {
+    const showConfirmModal = (title, message, onConfirm, options = {}) => {
         const modal = document.getElementById('confirm-modal');
         const titleEl = document.getElementById('confirm-title');
         const msgEl = document.getElementById('confirm-message');
         const yesBtn = document.getElementById('confirm-yes-btn');
         const cancelBtn = document.getElementById('confirm-cancel-btn');
+        const pinGroup = document.getElementById('confirm-pin-group');
+        const pinInput = document.getElementById('confirm-pin-input');
 
         if (!modal) return;
 
+        const requirePin = Boolean(options.requirePin);
+
         titleEl.textContent = title;
         msgEl.textContent = message;
+        if (pinGroup && pinInput) {
+            pinGroup.classList.toggle('hidden', !requirePin);
+            pinInput.value = requirePin ? (sessionStorage.getItem('musiklo_admin_pin') || '') : '';
+        }
+
         modal.classList.remove('hidden');
 
         const newYesBtn = yesBtn.cloneNode(true);
         const newCancelBtn = cancelBtn.cloneNode(true);
+        newYesBtn.textContent = options.confirmText || 'Ya, Hapus';
         yesBtn.parentNode.replaceChild(newYesBtn, yesBtn);
         cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
 
+        if (requirePin && pinInput && !pinInput.value) {
+            pinInput.focus();
+        }
+
         newYesBtn.addEventListener('click', () => {
-            modal.classList.add('hidden');
-            onConfirm();
+            if (requirePin) {
+                const pin = (pinInput?.value || '').trim();
+                if (!pin) {
+                    UI.showToast('Masukkan PIN Admin terlebih dahulu.', 'error');
+                    pinInput?.focus();
+                    return;
+                }
+                modal.classList.add('hidden');
+                onConfirm(pin);
+            } else {
+                modal.classList.add('hidden');
+                onConfirm();
+            }
         });
 
         newCancelBtn.addEventListener('click', () => {
@@ -913,8 +1103,381 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     };
 
+    // === 6B. SONG CONTEXT MENU (TITIK TIGA ⋮) ===
+    let activeMenuContext = null;
+
+    const closeSongContextMenu = () => {
+        document.getElementById('song-context-menu')?.classList.add('hidden');
+        document.getElementById('song-menu-backdrop')?.classList.add('hidden');
+        activeMenuContext = null;
+    };
+
+    const openSongContextMenu = (triggerBtn, index, source) => {
+        const menu = document.getElementById('song-context-menu');
+        const backdrop = document.getElementById('song-menu-backdrop');
+        if (!menu || !backdrop) return;
+
+        const list = getPlaylistBySource(source);
+        const song = list[index];
+        if (!song) return;
+
+        activeMenuContext = { song, index, source };
+        menu.innerHTML = '';
+
+        // Header info lagu
+        const header = document.createElement('div');
+        header.className = 'song-menu-header';
+
+        const img = document.createElement('img');
+        img.src = song.thumbnailUrl || (song.videoId ? `https://img.youtube.com/vi/${song.videoId}/hqdefault.jpg` : './icons/icon.svg');
+        img.alt = UI.decodeHtml(song.title);
+
+        const info = document.createElement('div');
+        info.className = 'song-menu-header-info';
+
+        const titleP = document.createElement('p');
+        titleP.className = 'song-menu-header-title';
+        titleP.textContent = UI.decodeHtml(song.title);
+
+        const artistP = document.createElement('p');
+        artistP.className = 'song-menu-header-artist';
+        artistP.textContent = UI.decodeHtml(song.artist);
+
+        info.appendChild(titleP);
+        info.appendChild(artistP);
+        header.appendChild(img);
+        header.appendChild(info);
+        menu.appendChild(header);
+
+        const addMenuBtn = (action, iconClass, label, isDanger = false) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `song-menu-item${isDanger ? ' danger' : ''}`;
+            btn.dataset.menuAction = action;
+            const icon = document.createElement('i');
+            icon.className = iconClass;
+            btn.appendChild(icon);
+            btn.appendChild(document.createTextNode(label));
+            menu.appendChild(btn);
+        };
+
+        addMenuBtn('play-now', 'fas fa-play', 'Putar Sekarang');
+        addMenuBtn('play-next', 'fas fa-list-ol', 'Putar Berikutnya');
+        addMenuBtn('add-playlist', 'fas fa-plus', 'Tambah ke Playlist');
+        if (song.videoId) {
+            addMenuBtn('open-yt', 'fab fa-youtube', 'Buka di YouTube');
+        }
+        addMenuBtn('copy-link', 'fas fa-link', 'Salin Link');
+
+        // Aksi hapus kontekstual
+        const isUserPlaylist = source && source.startsWith('user-playlist-');
+        const isHistory = source === 'history';
+        const isCloudYt = source === 'koleksi' && song.sourceType === 'youtube-cloud' && Boolean(song.videoId);
+
+        if (isUserPlaylist) {
+            const dividerSort = document.createElement('div');
+            dividerSort.className = 'song-menu-divider';
+            menu.appendChild(dividerSort);
+
+            if (index > 1) {
+                addMenuBtn('move-song-top', 'fas fa-angles-up', 'Pindah ke Paling Atas');
+            }
+            if (index > 0) {
+                addMenuBtn('move-song-up', 'fas fa-arrow-up', 'Geser Lebih Awal');
+            }
+            if (index < list.length - 1) {
+                addMenuBtn('move-song-down', 'fas fa-arrow-down', 'Geser Lebih Akhir');
+            }
+        }
+
+        if (isUserPlaylist || isHistory || isCloudYt) {
+            const divider = document.createElement('div');
+            divider.className = 'song-menu-divider';
+            menu.appendChild(divider);
+
+            if (isUserPlaylist) {
+                addMenuBtn('remove-playlist', 'fas fa-trash', 'Hapus dari Playlist', true);
+            } else if (isHistory) {
+                addMenuBtn('remove-history', 'fas fa-trash', 'Hapus dari Riwayat', true);
+            } else if (isCloudYt) {
+                addMenuBtn('delete-cloud-yt', 'fas fa-trash', 'Hapus dari Koleksi YT', true);
+            }
+        }
+
+        backdrop.classList.remove('hidden');
+        menu.classList.remove('hidden');
+        positionContextMenu(menu, triggerBtn);
+    };
+
+    const positionContextMenu = (menu, triggerBtn) => {
+        if (window.innerWidth < 640) return;
+        const rect = triggerBtn.getBoundingClientRect();
+        const menuWidth = menu.offsetWidth || 240;
+        const menuHeight = menu.offsetHeight || 240;
+        const pad = 10;
+
+        let left = rect.right - menuWidth;
+        if (left < pad) left = rect.left;
+        if (left + menuWidth > window.innerWidth - pad) {
+            left = window.innerWidth - menuWidth - pad;
+        }
+
+        let top = rect.bottom + 6;
+        if (top + menuHeight > window.innerHeight - pad) {
+            top = Math.max(pad, rect.top - menuHeight - 6);
+        }
+
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+    };
+
+    const openPlaylistContextMenu = (triggerBtn, playlistName, mode = 'item') => {
+        const menu = document.getElementById('song-context-menu');
+        const backdrop = document.getElementById('song-menu-backdrop');
+        if (!menu || !backdrop) return;
+
+        const idx = userPlaylistsData.findIndex(p => p.name === playlistName);
+        if (idx === -1) return;
+        const playlist = userPlaylistsData[idx];
+
+        activeMenuContext = { type: 'playlist', playlistName, playlistIndex: idx };
+        menu.innerHTML = '';
+
+        // Header info playlist
+        const header = document.createElement('div');
+        header.className = 'song-menu-header';
+
+        const iconBox = document.createElement('div');
+        iconBox.style.cssText = 'width:38px;height:38px;border-radius:0.45rem;background:var(--tertiary-bg);color:var(--accent-primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;';
+        iconBox.innerHTML = '<i class="fas fa-list-music"></i>';
+
+        const info = document.createElement('div');
+        info.className = 'song-menu-header-info';
+
+        const titleP = document.createElement('p');
+        titleP.className = 'song-menu-header-title';
+        titleP.textContent = mode === 'sort' ? `Urutkan: ${playlist.name}` : playlist.name;
+
+        const subP = document.createElement('p');
+        subP.className = 'song-menu-header-artist';
+        subP.textContent = `${playlist.songs.length} Lagu`;
+
+        info.appendChild(titleP);
+        info.appendChild(subP);
+        header.appendChild(iconBox);
+        header.appendChild(info);
+        menu.appendChild(header);
+
+        const addBtn = (action, iconClass, label, isDanger = false) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `song-menu-item${isDanger ? ' danger' : ''}`;
+            btn.dataset.menuAction = action;
+            const icon = document.createElement('i');
+            icon.className = iconClass;
+            btn.appendChild(icon);
+            btn.appendChild(document.createTextNode(label));
+            menu.appendChild(btn);
+        };
+
+        const addDivider = () => {
+            const d = document.createElement('div');
+            d.className = 'song-menu-divider';
+            menu.appendChild(d);
+        };
+
+        if (mode === 'sort') {
+            addBtn('pl-sort-title-asc', 'fas fa-arrow-down-a-z', 'Judul A → Z');
+            addBtn('pl-sort-title-desc', 'fas fa-arrow-down-z-a', 'Judul Z → A');
+            addBtn('pl-sort-artist-asc', 'fas fa-user', 'Artis A → Z');
+            addBtn('pl-sort-reverse', 'fas fa-arrows-up-down', 'Balik Urutan');
+        } else if (mode === 'page') {
+            addBtn('pl-rename', 'fas fa-pen', 'Ganti Nama Playlist');
+            if (playlist.songs.length > 1) {
+                addDivider();
+                addBtn('pl-sort-title-asc', 'fas fa-arrow-down-a-z', 'Urutkan: Judul A → Z');
+                addBtn('pl-sort-title-desc', 'fas fa-arrow-down-z-a', 'Urutkan: Judul Z → A');
+                addBtn('pl-sort-artist-asc', 'fas fa-user', 'Urutkan: Artis A → Z');
+                addBtn('pl-sort-reverse', 'fas fa-arrows-up-down', 'Balik Urutan Lagu');
+            }
+            addDivider();
+            addBtn('pl-delete', 'fas fa-trash', 'Hapus Playlist', true);
+        } else {
+            // mode === 'item' (dari Sidebar Desktop / Mobile Library)
+            addBtn('pl-open', 'fas fa-folder-open', 'Buka Playlist');
+            addBtn('pl-rename', 'fas fa-pen', 'Ganti Nama');
+            if (userPlaylistsData.length > 1) {
+                addDivider();
+                if (idx > 0) addBtn('pl-move-up', 'fas fa-arrow-up', 'Geser ke Atas');
+                if (idx < userPlaylistsData.length - 1) addBtn('pl-move-down', 'fas fa-arrow-down', 'Geser ke Bawah');
+            }
+            addDivider();
+            addBtn('pl-delete', 'fas fa-trash', 'Hapus Playlist', true);
+        }
+
+        backdrop.classList.remove('hidden');
+        menu.classList.remove('hidden');
+        positionContextMenu(menu, triggerBtn);
+    };
+
+    const handleSongMenuAction = async (action) => {
+        if (!activeMenuContext) return;
+        const ctx = activeMenuContext;
+        closeSongContextMenu();
+
+        // Aksi Playlist (mode item / page / sort)
+        if (ctx.type === 'playlist') {
+            const { playlistName } = ctx;
+            if (action === 'pl-open') openUserPlaylist(playlistName);
+            else if (action === 'pl-rename') openRenamePlaylistModal(playlistName);
+            else if (action === 'pl-move-up') movePlaylistInList(playlistName, -1);
+            else if (action === 'pl-move-down') movePlaylistInList(playlistName, 1);
+            else if (action === 'pl-sort-title-asc') sortPlaylistSongs(playlistName, 'title-asc');
+            else if (action === 'pl-sort-title-desc') sortPlaylistSongs(playlistName, 'title-desc');
+            else if (action === 'pl-sort-artist-asc') sortPlaylistSongs(playlistName, 'artist-asc');
+            else if (action === 'pl-sort-reverse') sortPlaylistSongs(playlistName, 'reverse');
+            else if (action === 'pl-delete') confirmDeletePlaylist(playlistName);
+            return;
+        }
+
+        const { song, index, source } = ctx;
+
+        if (action === 'play-now') {
+            handleSongClick(index, source);
+        } else if (action === 'play-next') {
+            player.playNext(song);
+            UI.showToast(`"${UI.decodeHtml(song.title)}" akan diputar berikutnya.`, 'info');
+        } else if (action === 'add-playlist') {
+            openPlaylistModalWithSong(song);
+        } else if (action === 'open-yt' && song.videoId) {
+            window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(song.videoId)}`, '_blank', 'noopener');
+        } else if (action === 'copy-link') {
+            const urlToCopy = song.audioUrl
+                ? song.audioUrl
+                : song.videoId
+                    ? `https://youtu.be/${song.videoId}`
+                    : '';
+            if (!urlToCopy) return;
+            try {
+                await navigator.clipboard.writeText(urlToCopy);
+                UI.showToast('Link lagu berhasil disalin!', 'success');
+            } catch {
+                UI.showToast('Gagal menyalin link.', 'error');
+            }
+        } else if (action === 'move-song-top') {
+            const playlistName = source.slice('user-playlist-'.length);
+            moveSongInPlaylist(playlistName, index, 0);
+        } else if (action === 'move-song-up') {
+            const playlistName = source.slice('user-playlist-'.length);
+            moveSongInPlaylist(playlistName, index, index - 1);
+        } else if (action === 'move-song-down') {
+            const playlistName = source.slice('user-playlist-'.length);
+            moveSongInPlaylist(playlistName, index, index + 1);
+        } else if (action === 'remove-playlist') {
+            const playlistName = source.slice('user-playlist-'.length);
+            showConfirmModal(
+                'Hapus Lagu',
+                `Hapus "${UI.decodeHtml(song.title)}" dari playlist "${playlistName}"?`,
+                () => {
+                    const playlistIndex = userPlaylistsData.findIndex(p => p.name === playlistName);
+                    if (playlistIndex !== -1) {
+                        userPlaylistsData[playlistIndex].songs.splice(index, 1);
+                        saveUserPlaylists();
+                        UI.renderPlaylistPage(playlistName, userPlaylistsData[playlistIndex].songs);
+                        syncHighlightCurrentSong();
+                        UI.showToast('Lagu dihapus dari playlist.', 'info');
+                    }
+                }
+            );
+        } else if (action === 'remove-history') {
+            const key = getSongKey(song);
+            playedHistory = playedHistory.filter(item => getSongKey(item) !== key);
+            saveHistory();
+            UI.renderHistoryPage(playedHistory);
+            syncHighlightCurrentSong();
+            UI.showToast('Lagu dihapus dari riwayat.', 'info');
+        } else if (action === 'delete-cloud-yt' && song.videoId) {
+            showConfirmModal(
+                'Hapus dari Koleksi YouTube',
+                `Hapus "${UI.decodeHtml(song.title)}" secara permanen dari database Brich Cloud?`,
+                async (pin) => {
+                    try {
+                        await API.deleteYouTubeTrack(song.videoId, pin);
+                        sessionStorage.setItem('musiklo_admin_pin', pin);
+                        koleksiData = koleksiData.filter(s => s.videoId !== song.videoId);
+                        dataVersion++;
+                        goHome();
+                        UI.showToast('Lagu dihapus dari Koleksi YouTube Brich Cloud.', 'info');
+                    } catch (err) {
+                        if (String(err.message || '').toLowerCase().includes('pin')) {
+                            sessionStorage.removeItem('musiklo_admin_pin');
+                        }
+                        UI.showToast(err.message || 'Gagal menghapus lagu.', 'error');
+                    }
+                },
+                { requirePin: true, confirmText: 'Hapus Permanen' }
+            );
+        }
+    };
+
+    document.getElementById('song-menu-backdrop')?.addEventListener('click', closeSongContextMenu);
+    window.addEventListener('resize', closeSongContextMenu);
+
     // === 7. GLOBAL DELEGATION (Menangani klik di elemen dinamis) ===
     document.body.addEventListener('click', (e) => {
+        // 0. Klik tombol Titik Tiga (⋮) pada kartu lagu
+        const menuTriggerBtn = e.target.closest('.song-menu-btn');
+        if (menuTriggerBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            const index = parseInt(menuTriggerBtn.dataset.index, 10);
+            const source = menuTriggerBtn.dataset.playlist;
+            openSongContextMenu(menuTriggerBtn, index, source);
+            return;
+        }
+
+        // 0B. Klik salah satu item di Context Menu Lagu / Playlist
+        const menuItemBtn = e.target.closest('.song-menu-item');
+        if (menuItemBtn && menuItemBtn.dataset.menuAction) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleSongMenuAction(menuItemBtn.dataset.menuAction);
+            return;
+        }
+
+        // 0C. Klik tombol Edit Nama Playlist (Desktop Header)
+        const renamePlBtn = e.target.closest('.rename-playlist-trigger');
+        if (renamePlBtn) {
+            e.preventDefault();
+            openRenamePlaylistModal(renamePlBtn.dataset.playlistName);
+            return;
+        }
+
+        // 0D. Klik tombol Urutkan Playlist (Desktop Header)
+        const sortPlBtn = e.target.closest('.sort-playlist-trigger');
+        if (sortPlBtn) {
+            e.preventDefault();
+            openPlaylistContextMenu(sortPlBtn, sortPlBtn.dataset.playlistName, 'sort');
+            return;
+        }
+
+        // 0E. Klik tombol ⋮ di Header Halaman Playlist (Mobile) atau di Daftar Playlist (Sidebar / Mobile Library)
+        const plPageMenuBtn = e.target.closest('.playlist-page-menu-btn');
+        if (plPageMenuBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            openPlaylistContextMenu(plPageMenuBtn, plPageMenuBtn.dataset.playlistName, 'page');
+            return;
+        }
+
+        const plItemMenuBtn = e.target.closest('.playlist-item-menu-btn');
+        if (plItemMenuBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            openPlaylistContextMenu(plItemMenuBtn, plItemMenuBtn.dataset.playlistName, 'item');
+            return;
+        }
+
         // 1. Tombol Buat Playlist (Desktop & Mobile)
         if (e.target.closest('#create-playlist-btn') || e.target.closest('#create-playlist-btn-mobile')) {
             e.preventDefault();
@@ -1046,24 +1609,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnDeletePlaylist) {
             e.preventDefault();
             const currentName = btnDeletePlaylist.dataset.playlistName;
-            if (currentName) {
-                showConfirmModal(
-                    'Hapus Playlist',
-                    `Yakin ingin menghapus playlist "${currentName}"?`,
-                    () => {
-                        userPlaylistsData = userPlaylistsData.filter(p => p.name !== currentName);
-                        saveUserPlaylists();
-                        UI.showToast(`Playlist "${currentName}" dihapus.`, 'info');
-                        goHome();
-                    }
-                );
-            }
+            if (currentName) confirmDeletePlaylist(currentName);
             return;
         }
 
         // 5. Tombol Back di Mobile Playlist
         if (e.target.closest('#back-to-library-btn')) {
             e.preventDefault();
+            currentOpenPlaylistName = null;
             UI.renderLibraryPage(userPlaylistsData);
             return;
         }
@@ -1235,7 +1788,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         // Escape selalu menutup modal yang sedang terbuka
         if (e.key === 'Escape') {
-            ['playlist-modal', 'add-yt-modal', 'lyrics-modal', 'confirm-modal'].forEach(id => {
+            closeSongContextMenu();
+            ['playlist-modal', 'add-yt-modal', 'rename-playlist-modal', 'lyrics-modal', 'confirm-modal'].forEach(id => {
                 document.getElementById(id)?.classList.add('hidden');
             });
             return;
