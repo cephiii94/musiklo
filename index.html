@@ -63,6 +63,7 @@
             <nav class="library-nav">
                 <p class="nav-heading">Library</p>
                 <ul>
+                    <li id="add-yt-sidebar-btn" class="add-yt-track-btn" style="cursor: pointer;"><a href="#"><i class="fab fa-youtube"></i> Tambah Lagu YT</a></li>
                     <li id="create-playlist-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-plus-square"></i> Buat Playlist</a></li>
                     <li id="export-playlists-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-download"></i> Backup Playlist</a></li>
                     <li id="import-playlists-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-upload"></i> Restore Playlist</a></li>
@@ -235,6 +236,41 @@
                     <input type="url" id="playlist-link" placeholder="https://cloud.brich.id/s/... atau link YouTube / .mp3" required>
                 </div>
                 <button type="submit" class="submit-btn">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Lagu YouTube ke Brich Cloud (dengan PIN) -->
+    <div id="add-yt-modal" class="modal hidden">
+        <div class="modal-content">
+            <span id="close-add-yt-modal" class="close-button">&times;</span>
+            <h2><i class="fab fa-youtube" style="color:#ff4444; margin-right:0.4rem;"></i>Tambah Lagu YouTube</h2>
+            <form id="add-yt-form">
+                <div class="form-group">
+                    <label for="yt-track-link">Link YouTube</label>
+                    <input type="url" id="yt-track-link" placeholder="https://www.youtube.com/watch?v=... atau https://youtu.be/..." required>
+                </div>
+                <div id="yt-preview-card" class="yt-preview-card hidden">
+                    <img id="yt-preview-thumb" src="" alt="Preview Thumbnail">
+                    <div class="yt-preview-info">
+                        <p id="yt-preview-status" class="yt-preview-status">Memuat info video...</p>
+                        <p id="yt-preview-title" class="yt-preview-title"></p>
+                        <p id="yt-preview-artist" class="yt-preview-artist"></p>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="yt-track-title">Judul Lagu <small style="opacity:0.7;">(otomatis dari YT, bisa diedit)</small></label>
+                    <input type="text" id="yt-track-title" placeholder="Terisi otomatis setelah tempel link...">
+                </div>
+                <div class="form-group">
+                    <label for="yt-track-artist">Artis / Channel <small style="opacity:0.7;">(otomatis dari YT)</small></label>
+                    <input type="text" id="yt-track-artist" placeholder="Terisi otomatis setelah tempel link...">
+                </div>
+                <div class="form-group">
+                    <label for="yt-track-pin">PIN Admin</label>
+                    <input type="password" id="yt-track-pin" inputmode="numeric" placeholder="Masukkan PIN Admin" autocomplete="off" required>
+                </div>
+                <button type="submit" class="submit-btn">Simpan ke Brich Cloud</button>
             </form>
         </div>
     </div>

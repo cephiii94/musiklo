@@ -43,7 +43,7 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
     const safePlaylistName = escapeHtml(playlistName);
 
     itemsToRender.forEach((song, index) => {
-        const isInitiallyHidden = (playlistName === 'topcharts' || playlistName === 'brich') && index >= 5;
+        const isInitiallyHidden = (playlistName === 'topcharts' || playlistName === 'brich' || playlistName === 'koleksi') && index >= 5;
         const hiddenClass = isInitiallyHidden ? 'hidden' : '';
         const title = safeText(song.title);
         const artist = safeText(song.artist);
@@ -72,37 +72,49 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
     return gridHTML;
 };
 
-// Render Halaman Utama (Brich Cloud + Top Charts + Koleksi)
-export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { tracks: [], folderName: 'Brich Cloud' }) => {
+// Render Halaman Utama (Hybrid: 1. Koleksi Lokal = Brich Cloud, 2. YouTube)
+export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { configured: false, tracks: [], folderName: 'Brich Cloud' }) => {
   const mobileContainer = DOM.mainContentMobile;
   const brichTracks = Array.isArray(brichCatalog?.tracks) ? brichCatalog.tracks : [];
-  const brichTitle = escapeHtml(brichCatalog?.folderName || 'Brich Cloud');
+  const brichFolder = escapeHtml(brichCatalog?.folderName || 'Brich Cloud');
 
-  const buildDesktopSection = (id, title, tracks, source, hasShowAll = false) => {
-    if (!tracks.length) return '';
+  const brichHeadingHTML = `<i class="fas fa-cloud" style="color:var(--accent-primary); margin-right:0.45rem;"></i>Koleksi Lokal <span class="source-badge source-badge-cloud">Brich Cloud</span>`;
+  const ytChartsHeadingHTML = `<i class="fab fa-youtube" style="color:#ff0000; margin-right:0.45rem;"></i>Top Charts <span class="source-badge source-badge-yt">YouTube</span>`;
+  const ytKoleksiHeadingHTML = `<i class="fab fa-youtube" style="color:#ff0000; margin-right:0.45rem;"></i>Koleksi YouTube <span class="source-badge source-badge-yt">YouTube</span>`;
+
+  const brichEmptyHTML = `
+        <div class="section-empty-box">
+            <i class="fas fa-cloud-arrow-up"></i>
+            <p>Folder <strong>${brichFolder}</strong> di Brich Cloud terhubung, tetapi belum ada file audio (<code>.mp3</code>/<code>.m4a</code>).</p>
+        </div>`;
+
+  const buildDesktopSection = (id, titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {
+    if (!tracks.length && !emptyFallbackHTML && !extraActionHTML) return '';
     return `
             <section id="${id}" class="playlist-section-desktop">
                 <div class="playlist-header">
-                    <h2>${title}</h2>
-                    ${hasShowAll && tracks.length > 5 ? '<div class="show-all-container"><button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button></div>' : ''}
+                    <h2>${titleHTML}</h2>
+                    <div class="show-all-container" style="display:flex; align-items:center; gap:0.5rem;">
+                        ${extraActionHTML}
+                        ${hasShowAll && tracks.length > 5 ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
+                    </div>
                 </div>
-                <div class="song-grid">
-                    ${createSongGridHTML(tracks, source)}
-                </div>
+                ${tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML}
             </section>`;
   };
 
-  const buildMobileSection = (title, tracks, source, hasShowAll = false) => {
-    if (!tracks.length) return '';
+  const buildMobileSection = (titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {
+    if (!tracks.length && !emptyFallbackHTML && !extraActionHTML) return '';
     return `
         <section class="playlist-section-mobile">
             <div class="playlist-header-mobile">
-                <h2>${title}</h2>
-                ${hasShowAll && tracks.length > 5 ? '<div class="show-all-container"><button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button></div>' : ''}
+                <h2>${titleHTML}</h2>
+                <div class="show-all-container" style="display:flex; align-items:center; gap:0.4rem;">
+                    ${extraActionHTML}
+                    ${hasShowAll && tracks.length > 5 ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
+                </div>
             </div>
-            <div class="song-grid">
-                ${createSongGridHTML(tracks, source)}
-            </div>
+            ${tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML}
         </section>`;
   };
 
@@ -111,19 +123,23 @@ export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { tr
             <i class="fas fa-cloud-arrow-up" style="font-size:2.5rem; color:var(--accent-primary); margin-bottom:1rem;"></i>
             <h3 style="color:var(--text-primary); margin-bottom:0.5rem;">Belum Ada Lagu Dimuat</h3>
             <p style="max-width:420px; margin:0 auto 1.25rem; font-size:0.9rem;">
-                Hubungkan folder <strong>Brich Cloud</strong> di <code>.env</code> atau klik <strong>Buat Playlist</strong> lalu tempel Share Link folder Brich Cloud (<code>/s/...</code>).
+                Hubungkan folder <strong>Brich Cloud</strong> di <code>.env</code> atau klik <strong>Tambah Lagu</strong> untuk menambahkan lagu YouTube.
             </p>
         </div>`;
 
+  const showBrichEmpty = brichCatalog?.configured ? brichEmptyHTML : '';
+  const addYtBtnHTML = '<button type="button" class="add-track-header-btn add-yt-track-btn"><i class="fas fa-plus"></i> Tambah Lagu</button>';
+  const ytEmptyHTML = '<div class="section-empty-box"><i class="fab fa-youtube" style="color:#ff4444;"></i><p>Belum ada lagu YouTube. Klik <strong>Tambah Lagu</strong> untuk menyimpan link YouTube ke Brich Cloud.</p></div>';
+
   const desktopSections =
-    buildDesktopSection('brich-cloud-section', `<i class="fas fa-cloud" style="color:var(--accent-primary); margin-right:0.5rem;"></i>${brichTitle}`, brichTracks, 'brich', true) +
-    buildDesktopSection('top-charts-section', 'Top Charts', topCharts, 'topcharts', true) +
-    buildDesktopSection('koleksi-section', 'Koleksi Lokal', koleksi, 'koleksi', false);
+    buildDesktopSection('brich-cloud-section', brichHeadingHTML, brichTracks, 'brich', true, showBrichEmpty) +
+    buildDesktopSection('koleksi-section', ytKoleksiHeadingHTML, koleksi, 'koleksi', true, ytEmptyHTML, addYtBtnHTML) +
+    buildDesktopSection('top-charts-section', ytChartsHeadingHTML, topCharts, 'topcharts', true);
 
   const mobileSections =
-    buildMobileSection(brichTitle, brichTracks, 'brich', true) +
-    buildMobileSection('Top Charts', topCharts, 'topcharts', true) +
-    buildMobileSection('Koleksi Lokal', koleksi, 'koleksi', false);
+    buildMobileSection(brichHeadingHTML, brichTracks, 'brich', true, showBrichEmpty) +
+    buildMobileSection(ytKoleksiHeadingHTML, koleksi, 'koleksi', true, ytEmptyHTML, addYtBtnHTML) +
+    buildMobileSection(ytChartsHeadingHTML, topCharts, 'topcharts', true);
 
   DOM.mainContent.innerHTML = `<div id="main-content-scroll-area">${desktopSections || emptyGuideHTML}</div>`;
   mobileContainer.innerHTML = mobileSections || emptyGuideHTML;

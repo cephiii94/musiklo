@@ -549,6 +549,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const form = document.getElementById('playlist-form');
         const lyricsModal = document.getElementById('lyrics-modal');
         const btnCloseLyrics = document.getElementById('close-lyrics-modal');
+        const addYtModal = document.getElementById('add-yt-modal');
+        const btnCloseAddYt = document.getElementById('close-add-yt-modal');
+        const addYtForm = document.getElementById('add-yt-form');
         const importInput = document.getElementById('import-playlists-input');
 
         if (btnClose && modal) {
@@ -557,6 +560,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (btnCloseLyrics && lyricsModal) {
             btnCloseLyrics.addEventListener('click', () => lyricsModal.classList.add('hidden'));
+        }
+
+        if (btnCloseAddYt && addYtModal) {
+            btnCloseAddYt.addEventListener('click', () => addYtModal.classList.add('hidden'));
         }
 
         if (importInput) {
@@ -570,7 +577,110 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('click', (e) => {
             if (e.target === modal) modal.classList.add('hidden');
             if (e.target === lyricsModal) lyricsModal.classList.add('hidden');
+            if (e.target === addYtModal) addYtModal.classList.add('hidden');
         });
+
+        // === LIVE PREVIEW & SUBMIT MODAL TAMBAH LAGU YOUTUBE ===
+        const ytLinkInput = document.getElementById('yt-track-link');
+        const ytTitleInput = document.getElementById('yt-track-title');
+        const ytArtistInput = document.getElementById('yt-track-artist');
+        const ytPinInput = document.getElementById('yt-track-pin');
+        const ytPreviewCard = document.getElementById('yt-preview-card');
+        const ytPreviewThumb = document.getElementById('yt-preview-thumb');
+        const ytPreviewStatus = document.getElementById('yt-preview-status');
+        const ytPreviewTitle = document.getElementById('yt-preview-title');
+        const ytPreviewArtist = document.getElementById('yt-preview-artist');
+
+        let previewDebounce;
+        let previewReqId = 0;
+
+        if (ytLinkInput && ytPreviewCard) {
+            ytLinkInput.addEventListener('input', () => {
+                clearTimeout(previewDebounce);
+                const videoId = extractYouTubeId(ytLinkInput.value.trim());
+                if (!videoId) {
+                    ytPreviewCard.classList.add('hidden');
+                    return;
+                }
+
+                ytPreviewCard.classList.remove('hidden');
+                ytPreviewThumb.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+                ytPreviewStatus.textContent = 'Mengambil info dari YouTube...';
+                ytPreviewTitle.textContent = '';
+                ytPreviewArtist.textContent = '';
+
+                previewDebounce = setTimeout(async () => {
+                    const reqId = ++previewReqId;
+                    const oembed = await API.fetchOEmbedData(videoId);
+                    if (reqId !== previewReqId) return;
+
+                    if (oembed && oembed.title) {
+                        ytPreviewStatus.textContent = 'Siap disimpan ke Brich Cloud';
+                        ytPreviewTitle.textContent = oembed.title;
+                        ytPreviewArtist.textContent = oembed.author_name || 'YouTube';
+                        if (oembed.thumbnail_url) ytPreviewThumb.src = oembed.thumbnail_url;
+                        if (ytTitleInput) ytTitleInput.value = oembed.title;
+                        if (ytArtistInput) ytArtistInput.value = oembed.author_name || '';
+                    } else {
+                        ytPreviewStatus.textContent = 'Info otomatis tidak tersedia (isi judul manual)';
+                    }
+                }, 350);
+            });
+        }
+
+        if (addYtForm) {
+            addYtForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const url = ytLinkInput.value.trim();
+                const title = ytTitleInput.value.trim();
+                const artist = ytArtistInput.value.trim();
+                const pin = ytPinInput.value.trim();
+                const submitBtn = addYtForm.querySelector('.submit-btn');
+
+                if (!extractYouTubeId(url)) {
+                    UI.showToast('Link YouTube tidak valid!', 'error');
+                    return;
+                }
+                if (!pin) {
+                    UI.showToast('Masukkan PIN Admin terlebih dahulu.', 'error');
+                    return;
+                }
+
+                const originalText = submitBtn.textContent;
+                submitBtn.textContent = 'Menyimpan...';
+                submitBtn.disabled = true;
+
+                try {
+                    const savedTrack = await API.addYouTubeTrack({ pin, url, title, artist });
+                    sessionStorage.setItem('musiklo_admin_pin', pin);
+
+                    koleksiData = [
+                        savedTrack,
+                        ...koleksiData.filter(s => s.videoId !== savedTrack.videoId)
+                    ];
+                    dataVersion++;
+                    goHome();
+
+                    addYtForm.reset();
+                    if (ytPreviewCard) ytPreviewCard.classList.add('hidden');
+                    if (addYtModal) addYtModal.classList.add('hidden');
+                    UI.showToast(`"${UI.decodeHtml(savedTrack.title)}" tersimpan di Brich Cloud!`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    if (String(err.message || '').toLowerCase().includes('pin')) {
+                        sessionStorage.removeItem('musiklo_admin_pin');
+                        if (ytPinInput) {
+                            ytPinInput.value = '';
+                            ytPinInput.focus();
+                        }
+                    }
+                    UI.showToast(err.message || 'Gagal menyimpan lagu.', 'error');
+                } finally {
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                }
+            });
+        }
 
         if (form) {
             form.addEventListener('submit', async (e) => {
@@ -813,6 +923,23 @@ document.addEventListener('DOMContentLoaded', () => {
             if (form) form.reset();
             const modal = document.getElementById('playlist-modal');
             if (modal) modal.classList.remove('hidden');
+            return;
+        }
+
+        // 1A. Tombol Tambah Lagu YouTube ke Brich Cloud
+        if (e.target.closest('.add-yt-track-btn')) {
+            e.preventDefault();
+            const addYtModal = document.getElementById('add-yt-modal');
+            const addYtForm = document.getElementById('add-yt-form');
+            const ytPreviewCard = document.getElementById('yt-preview-card');
+            const ytPinInput = document.getElementById('yt-track-pin');
+            const ytLinkInput = document.getElementById('yt-track-link');
+            if (addYtForm) addYtForm.reset();
+            if (ytPreviewCard) ytPreviewCard.classList.add('hidden');
+            const savedPin = sessionStorage.getItem('musiklo_admin_pin');
+            if (savedPin && ytPinInput) ytPinInput.value = savedPin;
+            if (addYtModal) addYtModal.classList.remove('hidden');
+            if (ytLinkInput) ytLinkInput.focus();
             return;
         }
 
@@ -1108,7 +1235,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         // Escape selalu menutup modal yang sedang terbuka
         if (e.key === 'Escape') {
-            ['playlist-modal', 'lyrics-modal', 'confirm-modal'].forEach(id => {
+            ['playlist-modal', 'add-yt-modal', 'lyrics-modal', 'confirm-modal'].forEach(id => {
                 document.getElementById(id)?.classList.add('hidden');
             });
             return;

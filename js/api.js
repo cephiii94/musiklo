@@ -21,6 +21,36 @@ export const fetchKoleksi = async () => {
     return await response.json();
 };
 
+export const addYouTubeTrack = async ({ pin, url, title = '', artist = '' }) => {
+    const response = await fetch('/.netlify/functions/koleksi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            pin,
+            url,
+            ...(title ? { title } : {}),
+            ...(artist ? { artist } : {})
+        })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.error || data.message || 'Gagal menyimpan lagu ke Brich Cloud');
+    }
+    return data.track;
+};
+
+export const deleteYouTubeTrack = async (videoId, pin) => {
+    const response = await fetch(`/.netlify/functions/koleksi?videoId=${encodeURIComponent(videoId)}`, {
+        method: 'DELETE',
+        headers: { 'x-musiklo-pin': pin }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.error || data.message || 'Gagal menghapus lagu');
+    }
+    return data;
+};
+
 export const searchMusic = async (query) => {
     const response = await fetch(`/.netlify/functions/search?q=${encodeURIComponent(query)}`);
     if (!response.ok) throw new Error('Gagal melakukan pencarian');

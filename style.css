@@ -695,3 +695,113 @@ body { padding-bottom: 180px; } /* Tambah padding agar player tidak menutupi kon
     line-height: 1.75;
     white-space: pre-wrap;
 }
+
+/* === HYBRID SOURCE BADGES (BRICH CLOUD vs YOUTUBE) === */
+.source-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    vertical-align: middle;
+    margin-left: 0.35rem;
+    letter-spacing: 0.3px;
+}
+
+.source-badge-cloud {
+    background-color: rgba(100, 149, 237, 0.16);
+    color: var(--accent-primary);
+}
+
+.source-badge-yt {
+    background-color: rgba(255, 0, 0, 0.12);
+    color: #ff4444;
+}
+
+.section-empty-box {
+    background-color: var(--secondary-bg);
+    border: 1px dashed var(--border-color);
+    border-radius: 0.85rem;
+    padding: 1.25rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+}
+
+.section-empty-box i {
+    font-size: 1.4rem;
+    color: var(--accent-primary);
+    flex-shrink: 0;
+}
+
+/* === TOMBOL & LIVE PREVIEW TAMBAH LAGU YOUTUBE === */
+.add-track-header-btn {
+    background-color: var(--accent-primary);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: background-color 0.2s, transform 0.15s;
+}
+
+.add-track-header-btn:hover {
+    background-color: var(--accent-secondary);
+    transform: translateY(-1px);
+}
+
+.yt-preview-card {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    background-color: var(--primary-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    padding: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+.yt-preview-card img {
+    width: 68px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: 0.45rem;
+    flex-shrink: 0;
+    background-color: var(--tertiary-bg);
+}
+
+.yt-preview-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.yt-preview-status {
+    font-size: 0.72rem;
+    color: var(--accent-primary);
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+}
+
+.yt-preview-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.yt-preview-artist {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
