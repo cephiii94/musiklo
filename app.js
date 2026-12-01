@@ -7,8 +7,8 @@ import { extractYouTubeId, extractBrichShareToken, getSongKey } from './js/utils
 
 // === 1. INISIALISASI ===
 document.addEventListener('DOMContentLoaded', () => {
-    // Jalankan Theme Manager
-    new ThemeManager();
+    // Jalankan Theme & Wallpaper Manager
+    const themeManager = new ThemeManager({ onNotify: UI.showToast });
 
     // State Global Sederhana
     let brichCatalog = { configured: false, folderName: 'Brich Cloud', tracks: [] };
@@ -305,6 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setText('#current-track-title, #current-track-title-mobile, #now-playing-card-title', UI.decodeHtml(song.title));
         setText('#current-track-artist, #current-track-artist-mobile, #now-playing-card-artist', UI.decodeHtml(song.artist));
         setSrc('#current-track-art, #current-track-art-mobile, #now-playing-card-art', song.thumbnailUrl);
+        themeManager.updateDynamicArtwork(song.thumbnailUrl);
 
         const ytLink = document.getElementById('now-playing-youtube-link');
         if (ytLink) {
@@ -362,7 +363,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 const percent = (progress.current / progress.total) * 100;
                 ['#progress-bar', '#progress-bar-mobile'].forEach(id => {
                     const el = document.querySelector(id);
-                    if (el) el.value = percent;
+                    if (el) {
+                        el.value = percent;
+                        el.style.setProperty('--progress-pct', `${percent.toFixed(2)}%`);
+                    }
                 });
                 ['#current-time-display', '#current-time-mobile'].forEach(id => {
                     const el = document.querySelector(id);
@@ -1655,7 +1659,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // 8. Klik Ikon Volume (Mute / Unmute)
-        if (e.target.closest('#volume-icon')) {
+        if (e.target.closest('#volume-toggle-btn') || e.target.closest('#volume-icon')) {
             const isMuted = player.toggleMute();
             const volumeBar = document.getElementById('volume-bar');
             if (volumeBar) volumeBar.value = isMuted ? 0 : player.volume;
@@ -1711,7 +1715,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (btnTarget.classList.contains('hide-button')) {
                 const section = btnTarget.closest('section');
                 section.querySelectorAll('.song-item-grid').forEach((el, idx) => {
-                    if (idx >= 5) el.classList.add('hidden');
+                    if (idx >= UI.INITIAL_VISIBLE_SONGS) el.classList.add('hidden');
                 });
                 btnTarget.classList.add('hidden');
                 section.querySelector('.show-all-button')?.classList.remove('hidden');
@@ -1770,6 +1774,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Input Range (Progress & Volume) Listener
     document.body.addEventListener('input', (e) => {
         if (e.target.id.includes('progress-bar')) {
+            e.target.style.setProperty('--progress-pct', `${Number(e.target.value) || 0}%`);
             if (!isSeeking) player.seekTo(e.target.value);
         } else if (e.target.id.includes('volume-bar')) {
             const val = Number(e.target.value);
@@ -1789,7 +1794,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Escape selalu menutup modal yang sedang terbuka
         if (e.key === 'Escape') {
             closeSongContextMenu();
-            ['playlist-modal', 'add-yt-modal', 'rename-playlist-modal', 'lyrics-modal', 'confirm-modal'].forEach(id => {
+            ['settings-modal', 'playlist-modal', 'add-yt-modal', 'rename-playlist-modal', 'lyrics-modal', 'confirm-modal'].forEach(id => {
                 document.getElementById(id)?.classList.add('hidden');
             });
             return;

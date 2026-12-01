@@ -34,6 +34,9 @@ export const DOM = {
   lyricsHeader: document.getElementById("lyrics-header"),
 };
 
+// Jumlah lagu awal yang ditampilkan per koleksi (2 baris penuh di desktop)
+export const INITIAL_VISIBLE_SONGS = 10;
+
 // Fungsi Render Grid Lagu
 const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = false) => {
     if (!Array.isArray(playlist) || playlist.length === 0) return '';
@@ -43,7 +46,7 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
     const safePlaylistName = escapeHtml(playlistName);
 
     itemsToRender.forEach((song, index) => {
-        const isInitiallyHidden = (playlistName === 'topcharts' || playlistName === 'brich' || playlistName === 'koleksi') && index >= 5;
+        const isInitiallyHidden = (playlistName === 'topcharts' || playlistName === 'brich' || playlistName === 'koleksi') && index >= INITIAL_VISIBLE_SONGS;
         const hiddenClass = isInitiallyHidden ? 'hidden' : '';
         const title = safeText(song.title);
         const artist = safeText(song.artist);
@@ -62,9 +65,11 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
                  data-song-key="${songKey}"
                  style="position:relative;">
                 ${menuBtnHTML}
-                <img src="${thumb}" alt="${title}" loading="lazy">
+                <div class="song-thumb-wrap">
+                    <img src="${thumb}" alt="${title}" loading="lazy">
+                </div>
                 <p class="title" title="${title}">${title}</p>
-                <p class="artist">${artist}</p>
+                <p class="artist" title="${artist}">${artist}</p>
             </div>`;
     });
     return gridHTML;
@@ -89,12 +94,12 @@ export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { co
   const buildDesktopSection = (id, titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {
     if (!tracks.length && !emptyFallbackHTML && !extraActionHTML) return '';
     return `
-            <section id="${id}" class="playlist-section-desktop">
+            <section id="${id}" class="playlist-section-desktop glass-subcard">
                 <div class="playlist-header">
                     <h2>${titleHTML}</h2>
                     <div class="show-all-container" style="display:flex; align-items:center; gap:0.5rem;">
                         ${extraActionHTML}
-                        ${hasShowAll && tracks.length > 5 ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
+                        ${hasShowAll && tracks.length > INITIAL_VISIBLE_SONGS ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
                     </div>
                 </div>
                 ${tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML}
@@ -104,12 +109,12 @@ export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { co
   const buildMobileSection = (titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {
     if (!tracks.length && !emptyFallbackHTML && !extraActionHTML) return '';
     return `
-        <section class="playlist-section-mobile">
+        <section class="playlist-section-mobile glass-subcard">
             <div class="playlist-header-mobile">
                 <h2>${titleHTML}</h2>
                 <div class="show-all-container" style="display:flex; align-items:center; gap:0.4rem;">
                     ${extraActionHTML}
-                    ${hasShowAll && tracks.length > 5 ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
+                    ${hasShowAll && tracks.length > INITIAL_VISIBLE_SONGS ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
                 </div>
             </div>
             ${tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML}
@@ -205,7 +210,7 @@ export const renderDiscoverPage = () => {
 
   DOM.mainContent.innerHTML = `
         <div id="main-content-scroll-area">
-            <section class="playlist-section-desktop">
+            <section class="playlist-section-desktop glass-subcard">
                 <div class="playlist-header">
                     <h2>Discover Mood & Genre</h2>
                 </div>
@@ -217,7 +222,7 @@ export const renderDiscoverPage = () => {
         </div>`;
 
   mobileContainer.innerHTML = `
-        <section class="playlist-section-mobile">
+        <section class="playlist-section-mobile glass-subcard">
             <div class="playlist-header-mobile">
                 <h2>Discover</h2>
             </div>
@@ -238,7 +243,7 @@ export const renderHistoryPage = (history) => {
 
   DOM.mainContent.innerHTML = `
         <div id="main-content-scroll-area">
-            <section class="playlist-section-desktop">
+            <section class="playlist-section-desktop glass-subcard">
                 <div class="playlist-header">
                     <h2>Riwayat Putar</h2>
                     ${clearBtnHTML}
@@ -248,7 +253,7 @@ export const renderHistoryPage = (history) => {
         </div>`;
 
   mobileContainer.innerHTML = `
-        <section class="playlist-section-mobile">
+        <section class="playlist-section-mobile glass-subcard">
             <div class="playlist-header-mobile">
                 <h2>Riwayat Putar</h2>
                 ${clearBtnHTML}
@@ -267,7 +272,7 @@ export const renderPlayedSidebar = (history) => {
     return;
   }
 
-  listEl.innerHTML = history.slice(0, 5).map((song, idx) => {
+  listEl.innerHTML = history.slice(0, 8).map((song, idx) => {
     const title = safeText(song.title);
     const artist = safeText(song.artist);
     const fallbackThumb = song.videoId
@@ -297,14 +302,14 @@ export const renderSearchResults = (results, query) => {
 
   DOM.mainContent.innerHTML = `
         <div id="main-content-scroll-area">
-            <section class="playlist-section-desktop">
+            <section class="playlist-section-desktop glass-subcard">
                 <div class="playlist-header"><h2>Hasil untuk "${safeQuery}"</h2></div>
                 ${gridHTML}
             </section>
         </div>`;
 
   mobileContainer.innerHTML = `
-        <section class="playlist-section-mobile">
+        <section class="playlist-section-mobile glass-subcard">
             <h2>Hasil untuk "${safeQuery}"</h2>
             ${gridHTML}
         </section>`;
@@ -334,9 +339,9 @@ export const renderPlaylistPage = (playlistName, songs) => {
     // Desktop
     DOM.mainContent.innerHTML = `
         <div id="main-content-scroll-area">
-            <section class="playlist-section-desktop">
+            <section class="playlist-section-desktop glass-subcard">
                 <div class="playlist-header" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                    <button id="back-to-home-desktop-btn" class="back-button-desktop" style="background:none; border:none; color:var(--text-primary); font-size:1.5rem; cursor:pointer;" title="Kembali ke Home">
+                    <button id="back-to-home-desktop-btn" class="back-button-desktop" style="background:none; border:none; color:var(--text-primary); font-size:1.35rem; cursor:pointer;" title="Kembali ke Home">
                         <i class="fas fa-arrow-left"></i>
                     </button>
                     <h2 style="margin:0;">Playlist: ${safeName}</h2>
@@ -348,7 +353,7 @@ export const renderPlaylistPage = (playlistName, songs) => {
 
     // Mobile
     mobileContainer.innerHTML = `
-        <section class="playlist-section-mobile">
+        <section class="playlist-section-mobile glass-subcard">
             <div class="playlist-header-mobile" style="display: flex; align-items: center; gap: 0.5rem; justify-content: space-between;">
                 <div style="display:flex; align-items:center; gap:0.5rem; min-width:0;">
                     <button id="back-to-library-btn" style="background:none; border:none; color:var(--text-primary); font-size:1.2rem; cursor:pointer;">

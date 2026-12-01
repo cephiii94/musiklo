@@ -16,22 +16,26 @@
     
     <!-- PWA Manifest -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#6495ed">
+    <meta name="theme-color" content="#6b9ce8">
 </head>
-<body>
+<body class="light-mode">
 
-    <header class="main-header-mobile">
+    <!-- Lapisan Wallpaper Latar Belakang (bisa diubah dari Pengaturan) -->
+    <div id="wallpaper-bg" class="wallpaper-bg" aria-hidden="true"></div>
+    <div id="wallpaper-overlay" class="wallpaper-overlay" aria-hidden="true"></div>
+
+    <!-- Header Mobile -->
+    <header class="main-header-mobile glass-panel">
         <div class="logo">
             <a href="#" id="logo-link-mobile"><h1>musiklo</h1></a>
         </div>
         <div class="header-controls-mobile">
             <div class="search-bar">
-                <input type="search" id="search-input-mobile" placeholder="Cari...">
-                <button id="search-button-mobile"><i class="fas fa-search"></i></button>
+                <input type="search" id="search-input-mobile" placeholder="Cari lagu artis...">
+                <button id="search-button-mobile" aria-label="Cari"><i class="fas fa-search"></i></button>
             </div>
-            <button id="theme-toggle-mobile" class="theme-toggle-button" title="Ganti Tema">
-                <i class="fas fa-sun"></i>
-                <i class="fas fa-moon hidden"></i>
+            <button id="settings-btn-mobile" class="icon-glass-btn settings-trigger" title="Pengaturan & Wallpaper" aria-label="Pengaturan">
+                <i class="fas fa-gear"></i>
             </button>
         </div>
     </header>
@@ -39,146 +43,148 @@
     <!-- Mobile Content Container -->
     <div class="main-content-mobile"></div>
 
+    <!-- Desktop Floating Glassmorphism Layout -->
     <div class="desktop-container">
 
-        <aside class="left-sidebar">
+        <!-- Panel Kiri: Floating Glass Sidebar -->
+        <aside class="left-sidebar glass-panel">
             <div class="logo-desktop">
                 <a href="#" id="logo-link-desktop"><h1>musiklo</h1></a>
             </div>
             
             <div class="search-bar-desktop">
                 <i class="fas fa-search"></i>
-                <input type="search" id="search-input-desktop" placeholder="Cari lagu atau artis...">
+                <input type="search" id="search-input-desktop" placeholder="cari lagu artis...">
             </div>
             
-            <nav class="main-nav">
-                <p class="nav-heading">Menu</p>
-                <ul>
-                    <li class="active" data-nav="home"><a href="#"><i class="fas fa-home"></i> Home</a></li>
-                    <li data-nav="discover"><a href="#"><i class="fas fa-compass"></i> Discover</a></li>
-                    <li data-nav="history"><a href="#"><i class="fas fa-clock-rotate-left"></i> Riwayat</a></li>
-                </ul>
-            </nav>
-            
-            <nav class="library-nav">
-                <p class="nav-heading">Library</p>
-                <ul>
-                    <li id="add-yt-sidebar-btn" class="add-yt-track-btn" style="cursor: pointer;"><a href="#"><i class="fab fa-youtube"></i> Tambah Lagu YT</a></li>
-                    <li id="create-playlist-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-plus-square"></i> Buat Playlist</a></li>
-                    <li id="export-playlists-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-download"></i> Backup Playlist</a></li>
-                    <li id="import-playlists-btn" style="cursor: pointer;"><a href="#"><i class="fas fa-upload"></i> Restore Playlist</a></li>
-                </ul>
-                <input type="file" id="import-playlists-input" accept="application/json,.json" class="hidden">
+            <div class="sidebar-scroll-area">
+                <nav class="main-nav">
+                    <p class="nav-heading">Menu</p>
+                    <ul>
+                        <li class="active" data-nav="home"><a href="#"><i class="fas fa-home"></i> Home</a></li>
+                        <li data-nav="discover"><a href="#"><i class="fas fa-compass"></i> Discover</a></li>
+                        <li data-nav="history"><a href="#"><i class="fas fa-clock-rotate-left"></i> Riwayat</a></li>
+                    </ul>
+                </nav>
                 
-                <p class="nav-heading" style="margin-top: 1.5rem;">My Playlists</p>
-                <ul id="user-playlists-container">
-                    <!-- User playlists will be appended here -->
-                </ul>
-            </nav>
-            
-            <div class="sidebar-footer">
-                <button id="theme-toggle-desktop" class="theme-toggle-button" title="Ganti Tema">
-                    <i class="fas fa-sun"></i>
-                    <i class="fas fa-moon hidden"></i>
-                    <span>Ganti Tema</span>
+                <nav class="library-nav">
+                    <p class="nav-heading">Library</p>
+                    <ul>
+                        <li id="add-yt-sidebar-btn" class="add-yt-track-btn"><a href="#"><i class="fab fa-youtube"></i> Tambah Lagu YT</a></li>
+                        <li id="create-playlist-btn"><a href="#"><i class="fas fa-plus-square"></i> Buat Playlist</a></li>
+                        <li id="export-playlists-btn"><a href="#"><i class="fas fa-download"></i> Backup Playlist</a></li>
+                        <li id="import-playlists-btn"><a href="#"><i class="fas fa-upload"></i> Restore Playlist</a></li>
+                    </ul>
+                    <input type="file" id="import-playlists-input" accept="application/json,.json" class="hidden">
+                    
+                    <p class="nav-heading my-playlist-heading">My Playlist</p>
+                    <ul id="user-playlists-container">
+                        <!-- User playlists will be appended here -->
+                    </ul>
+                </nav>
+            </div>
+        </aside>
+
+        <!-- Panel Kanan Besar: Floating Main Glass Shell -->
+        <div class="main-glass-shell glass-panel">
+            <!-- Baris atas kecil: ikon Pengaturan (Gear) di pojok kanan atas -->
+            <div class="shell-top-bar">
+                <div class="shell-status-hint" id="shell-status-hint"></div>
+                <button id="settings-btn-desktop" class="settings-gear-btn settings-trigger" title="Pengaturan Tema & Wallpaper" aria-label="Pengaturan">
+                    <i class="fas fa-gear"></i>
                 </button>
-                <div class="user-profile">
-                    <img src="https://placehold.co/40x40/6495ed/FFFFFF?text=C" alt="User Avatar">
-                    <div class="user-details">
-                        <p class="user-name">Cecep H.</p>
-                        <p class="user-status">Premium Member</p>
+            </div>
+
+            <!-- Grid 2 Kolom di dalam Panel Kanan -->
+            <div class="shell-body">
+                <!-- Kolom Tengah: Koleksi Lokal & Koleksi YouTube -->
+                <main class="main-content">
+                    <div class="loader"></div>
+                </main>
+
+                <!-- Kolom Kanan: Lirik, Recent, Now Playing + Button Player -->
+                <aside class="right-sidebar">
+                    <!-- 1. Lirik Dropdown -->
+                    <section class="lyrics-section glass-subcard">
+                        <div class="lyrics-header" id="lyrics-header">
+                            <h3>Lirik</h3>
+                            <i id="lyrics-chevron" class="fas fa-chevron-down"></i>
+                        </div>
+                        <div class="lyrics-content" id="lyrics-content">
+                            <p id="lyrics-text">Pilih lagu untuk melihat lirik...</p>
+                        </div>
+                    </section>
+
+                    <!-- 2. Recent Card -->
+                    <section class="played-section glass-subcard">
+                        <div class="section-header">
+                            <h3>Recent</h3>
+                            <a href="#" id="see-all-played-link" class="see-all-link">See all</a>
+                        </div>
+                        <ul class="played-list" id="played-list">
+                            <li class="played-empty">Belum ada lagu diputar</li>
+                        </ul>
+                    </section>
+
+                    <!-- 3. Now Playing + Button Player -->
+                    <div class="now-playing-block">
+                        <p class="now-playing-heading">Now Playing</p>
+
+                        <div class="now-playing-card glass-subcard">
+                            <div class="now-playing-art-wrap">
+                                <img id="now-playing-card-art" src="https://placehold.co/320x320/6495ed/ffffff?text=musiklo" alt="Now Playing Art">
+                                <div class="now-playing-art-actions">
+                                    <a href="#" id="now-playing-youtube-link" class="art-overlay-btn hidden" target="_blank" rel="noopener" title="Lihat di YouTube" aria-label="Lihat di YouTube">
+                                        <i class="fab fa-youtube"></i>
+                                    </a>
+                                    <button id="add-current-to-playlist-btn" class="art-overlay-btn" type="button" title="Simpan ke Playlist" aria-label="Simpan ke Playlist">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="now-playing-meta">
+                                <h4 id="now-playing-card-title">Pilih Lagu</h4>
+                                <p id="now-playing-card-artist">Player Ready</p>
+                            </div>
+
+                            <div class="now-playing-progress">
+                                <div class="progress-times">
+                                    <span id="current-time-display">0:00</span>
+                                    <span id="total-time-display">0:00</span>
+                                </div>
+                                <input type="range" id="progress-bar" min="0" max="100" value="0" step="0.5" aria-label="Progres lagu">
+                            </div>
+                        </div>
+
+                        <!-- Button Player Pill -->
+                        <div class="player-controls-pill glass-subcard">
+                            <div class="player-controls">
+                                <button id="shuffle-button" type="button" title="Acak" aria-label="Acak"><i class="fas fa-random"></i></button>
+                                <button id="prev-button" type="button" title="Sebelumnya" aria-label="Sebelumnya"><i class="fas fa-step-backward"></i></button>
+                                <button id="play-pause-button" type="button" title="Mainkan/Jeda" aria-label="Mainkan atau Jeda"><i id="play-pause-icon" class="fas fa-play-circle"></i></button>
+                                <button id="next-button" type="button" title="Berikutnya" aria-label="Berikutnya"><i class="fas fa-step-forward"></i></button>
+                                <button id="repeat-button" type="button" title="Ulangi" aria-label="Ulangi"><i class="fas fa-redo"></i></button>
+                                <div class="volume-popover-wrap">
+                                    <button id="volume-toggle-btn" type="button" title="Volume" aria-label="Volume">
+                                        <i class="fas fa-volume-high" id="volume-icon"></i>
+                                    </button>
+                                    <div class="volume-popover glass-panel">
+                                        <input type="range" id="volume-bar" min="0" max="100" value="80" aria-label="Volume">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                </div>
+                </aside>
             </div>
-        </aside>
-
-        <main class="main-content">
-            <div class="loader"></div>
-        </main>
-
-        <aside class="right-sidebar">
-            
-            <div class="now-playing-card">
-                 <img id="now-playing-card-art" src="https://placehold.co/300x300/333/fff?text=musiklo" alt="Now Playing Art">
-                 <a href="#" id="now-playing-youtube-link" target="_blank" title="Lihat di YouTube"><i class="fab fa-youtube"></i></a>
-                 <div class="card-content">
-                     <div class="card-details">
-                        <h4 id="now-playing-card-title">Pilih Lagu</h4>
-                        <p id="now-playing-card-artist">Player Ready</p>
-                     </div>
-                     <button id="add-current-to-playlist-btn" class="add-btn" title="Simpan ke Playlist"><i class="fas fa-plus"></i></button>
-                 </div>
-            </div>
-
-            <section class="lyrics-section">
-                <div class="lyrics-header" id="lyrics-header">
-                    <h3>Lirik</h3>
-                    <i id="lyrics-chevron" class="fas fa-chevron-down"></i>
-                </div>
-                <div class="lyrics-content" id="lyrics-content">
-                    <p id="lyrics-text">Pilih lagu untuk melihat lirik...</p>
-                </div>
-            </section>
-
-            <section class="tags-section">
-                <h3>Tags</h3>
-                <div class="tags-container">
-                    <span class="tag" data-query="Pop Indonesia hits">Pop Indo</span>
-                    <span class="tag" data-query="Acoustic chill music">Acoustic</span>
-                    <span class="tag" data-query="Jazz relaxing music">Jazz</span>
-                    <span class="tag" data-query="Lofi hip hop chill">Lo-Fi</span>
-                    <span class="tag" data-query="Indie Pop Indonesia">Indie Pop</span>
-                    <span class="tag" data-query="Rock classics hits">Rock</span>
-                </div>
-            </section>
-
-            <section class="played-section">
-                <div class="section-header">
-                    <h3>Played</h3>
-                    <a href="#" id="see-all-played-link" class="see-all-link">See all</a>
-                </div>
-                <ul class="played-list" id="played-list">
-                    <li class="played-empty">Belum ada lagu diputar</li>
-                </ul>
-            </section>
-        </aside>
+        </div>
 
     </div>
 
-    <!-- Desktop Floating Player (Permanen di luar main-content agar state tidak reset saat pindah halaman) -->
-    <div class="floating-player-container">
-        <div class="current-track-info">
-            <img id="current-track-art" src="https://placehold.co/60x60/333/fff?text=?" alt="Album Art">
-            <div class="track-details">
-                <p id="current-track-title">Pilih sebuah lagu</p>
-                <p id="current-track-artist">musiklo</p>
-            </div>
-        </div>
-        <div class="player-core">
-            <div class="player-controls">
-                <button id="shuffle-button" title="Acak"><i class="fas fa-random"></i></button>
-                <button id="prev-button" title="Sebelumnya"><i class="fas fa-step-backward"></i></button>
-                <button id="play-pause-button" title="Mainkan/Jeda"><i id="play-pause-icon" class="fas fa-play-circle"></i></button>
-                <button id="next-button" title="Berikutnya"><i class="fas fa-step-forward"></i></button>
-                <button id="repeat-button" title="Ulangi"><i class="fas fa-redo"></i></button>
-            </div>
-            <div class="progress-container">
-                <span id="current-time-display">0:00</span>
-                <input type="range" id="progress-bar" value="0" step="1">
-                <span id="total-time-display">0:00</span>
-            </div>
-        </div>
-        <div class="volume-container">
-            <div class="volume-control">
-                <i class="fas fa-volume-high" id="volume-icon" title="Bisukan/Bunyikan"></i>
-                <input type="range" id="volume-bar" min="0" max="100" value="80">
-            </div>
-        </div>
-    </div>
-
+    <!-- Mobile Floating Glass Player -->
     <div class="player-container-mobile hidden">
-        
-        <img id="current-track-art-mobile" class="player-art-mobile" src="https://placehold.co/80x80/333/fff?text=?" alt="Art">
+        <img id="current-track-art-mobile" class="player-art-mobile" src="https://placehold.co/80x80/6495ed/fff?text=?" alt="Art">
         
         <div class="player-info-mobile">
             <div class="track-details-mobile">
@@ -207,7 +213,8 @@
         </div>
     </div>
     
-    <nav class="mobile-nav">
+    <!-- Mobile Bottom Glass Navigation -->
+    <nav class="mobile-nav glass-panel">
         <ul>
             <li class="active" data-page="home"><a href="#"><i class="fas fa-home"></i><span>Home</span></a></li>
             <li data-page="discover"><a href="#"><i class="fas fa-compass"></i><span>Discover</span></a></li>
@@ -219,6 +226,58 @@
     <div id="youtube-player" style="position: absolute; top: -9999px; left: -9999px; width: 0; height: 0; opacity: 0; visibility: hidden;"></div>
     
     <script type="module" src="app.js"></script>
+
+    <!-- Modal Pengaturan: Tema Glass & Wallpaper -->
+    <div id="settings-modal" class="modal hidden">
+        <div class="modal-content settings-modal-content">
+            <span id="close-settings-modal" class="close-button">&times;</span>
+            <h2><i class="fas fa-sliders" style="color:var(--accent-primary); margin-right:0.45rem;"></i>Pengaturan Tampilan</h2>
+
+            <div class="settings-section">
+                <label class="settings-label">Mode Kaca (Glassmorphism)</label>
+                <div class="theme-mode-switch">
+                    <button type="button" class="mode-pill" data-theme-choice="light-mode">
+                        <i class="fas fa-sun"></i> Terang (Frost)
+                    </button>
+                    <button type="button" class="mode-pill" data-theme-choice="dark-mode">
+                        <i class="fas fa-moon"></i> Gelap (Smoked)
+                    </button>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <label class="settings-label">Wallpaper Latar Belakang</label>
+                <div id="wallpaper-presets-grid" class="wallpaper-presets-grid">
+                    <!-- Preset wallpaper diisi otomatis oleh ThemeManager -->
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <label class="settings-label" for="custom-wallpaper-url">Wallpaper Kustom (URL atau Unggah Gambar)</label>
+                <div class="wallpaper-url-row">
+                    <input type="url" id="custom-wallpaper-url" placeholder="https://contoh.com/wallpaper.jpg">
+                    <button type="button" id="apply-wallpaper-url-btn" class="mini-accent-btn">Pakai</button>
+                </div>
+                <div class="wallpaper-upload-row">
+                    <button type="button" id="upload-wallpaper-btn" class="secondary-glass-btn">
+                        <i class="fas fa-image"></i> Unggah dari Perangkat
+                    </button>
+                    <button type="button" id="reset-wallpaper-btn" class="secondary-glass-btn">
+                        <i class="fas fa-rotate-left"></i> Reset Default
+                    </button>
+                    <input type="file" id="upload-wallpaper-input" accept="image/*" class="hidden">
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <div class="settings-slider-header">
+                    <label class="settings-label" for="glass-opacity-slider" style="margin-bottom:0;">Transparansi Kaca</label>
+                    <span id="glass-opacity-value" class="slider-value-badge">68%</span>
+                </div>
+                <input type="range" id="glass-opacity-slider" min="35" max="92" value="68">
+            </div>
+        </div>
+    </div>
 
     <!-- Modal Buat Playlist -->
     <div id="playlist-modal" class="modal hidden">
@@ -312,7 +371,7 @@
                 <input type="password" id="confirm-pin-input" inputmode="numeric" placeholder="Masukkan PIN Admin" autocomplete="off">
             </div>
             <div style="display: flex; justify-content: center; gap: 1rem;">
-                <button id="confirm-cancel-btn" class="submit-btn" style="background:#555;">Batal</button>
+                <button id="confirm-cancel-btn" class="submit-btn" style="background:rgba(120,130,150,0.65);">Batal</button>
                 <button id="confirm-yes-btn" class="submit-btn" style="background:#ff4444;">Ya, Hapus</button>
             </div>
         </div>
