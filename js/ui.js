@@ -49,7 +49,10 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
         const isInitiallyHidden = (playlistName === 'topcharts' || playlistName === 'brich' || playlistName === 'koleksi') && index >= INITIAL_VISIBLE_SONGS;
         const hiddenClass = isInitiallyHidden ? 'hidden' : '';
         const title = safeText(song.title);
-        const artist = safeText(song.artist);
+        const rawArtist = decodeHtml(song.artist);
+        const rawAlbum = decodeHtml(song.albumName || '');
+        const showAlbumInSub = !playlistName.startsWith('brich-album:') && rawAlbum && rawAlbum.toLowerCase() !== rawArtist.toLowerCase();
+        const artist = escapeHtml(showAlbumInSub ? `${rawArtist} • ${rawAlbum}` : rawArtist);
         const songKey = escapeHtml(getSongKey(song));
         const fallbackThumb = song.videoId
             ? `https://img.youtube.com/vi/${escapeHtml(song.videoId)}/hqdefault.jpg`
@@ -75,10 +78,49 @@ const createSongGridHTML = (playlist, playlistName, limit = -1, showDelete = fal
     return gridHTML;
 };
 
+// Fungsi Render Grid Album / Folder Brich Cloud
+const createAlbumGridHTML = (albums) => {
+    if (!Array.isArray(albums) || albums.length === 0) return '';
+
+    return albums.map((album, index) => {
+        const isInitiallyHidden = index >= INITIAL_VISIBLE_SONGS;
+        const hiddenClass = isInitiallyHidden ? 'hidden' : '';
+        const albumId = escapeHtml(album.id || '');
+        const title = safeText(album.name || 'Album');
+        const subtitle = safeText(album.band || 'Brich Cloud');
+        const hasCustomCover = album.coverUrl && album.coverUrl !== './icons/icon.svg';
+        const coverHTML = hasCustomCover
+            ? `<img src="${escapeHtml(album.coverUrl)}" alt="${title}" loading="lazy">`
+            : `<div class="album-placeholder-art"><i class="fas ${album.isRoot ? 'fa-folder-open' : 'fa-compact-disc'}"></i></div>`;
+
+        return `
+            <div class="album-item-grid ${hiddenClass}"
+                 data-album-id="${albumId}"
+                 role="button"
+                 tabindex="0"
+                 title="Buka ${title}">
+                <div class="song-thumb-wrap album-thumb-wrap">
+                    ${coverHTML}
+                    <span class="album-count-badge">${album.trackCount || 0} lagu</span>
+                </div>
+                <p class="title" title="${title}">${title}</p>
+                <p class="artist" title="${subtitle}">${subtitle}</p>
+            </div>`;
+    }).join('');
+};
+
 // Render Halaman Utama (Hybrid: 1. Koleksi Lokal = Brich Cloud, 2. YouTube)
-export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { configured: false, tracks: [], folderName: 'Brich Cloud' }) => {
+export const renderHomePage = (
+  topCharts = [],
+  koleksi = [],
+  brichCatalog = { configured: false, tracks: [], albums: [], hasSubfolders: false, folderName: 'Brich Cloud' },
+  brichViewMode = 'albums'
+) => {
   const mobileContainer = DOM.mainContentMobile;
   const brichTracks = Array.isArray(brichCatalog?.tracks) ? brichCatalog.tracks : [];
+  const brichAlbums = Array.isArray(brichCatalog?.albums) ? brichCatalog.albums : [];
+  const hasAlbums = Boolean(brichCatalog?.hasSubfolders && brichAlbums.length > 0);
+  const activeBrichView = hasAlbums && brichViewMode === 'albums' ? 'albums' : 'tracks';
   const brichFolder = escapeHtml(brichCatalog?.folderName || 'Brich Cloud');
 
   const brichHeadingHTML = `<i class="fas fa-cloud" style="color:var(--accent-primary); margin-right:0.45rem;"></i>Koleksi Lokal <span class="source-badge source-badge-cloud">Brich Cloud</span>`;
@@ -91,33 +133,51 @@ export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { co
             <p>Folder <strong>${brichFolder}</strong> di Brich Cloud terhubung, tetapi belum ada file audio (<code>.mp3</code>/<code>.m4a</code>/<code>.mp4</code>).</p>
         </div>`;
 
-  const buildDesktopSection = (id, titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {
-    if (!tracks.length && !emptyFallbackHTML && !extraActionHTML) return '';
+  const brichToggleHTML = hasAlbums ? `
+        <div class="brich-view-toggle" role="tablist" aria-label="Tampilan Koleksi Lokal">
+            <button type="button" class="brich-view-pill ${activeBrichView === 'albums' ? 'active' : ''}" data-brich-view="albums">
+                <i class="fas fa-compact-disc"></i> Album (${brichAlbums.length})
+            </button>
+            <button type="button" class="brich-view-pill ${activeBrichView === 'tracks' ? 'active' : ''}" data-brich-view="tracks">
+                <i class="fas fa-music"></i> Semua (${brichTracks.length})
+            </button>
+        </div>` : '';
+
+  const buildDesktopSection = (id, titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '', customGridHTML = '', customItemCount = null) => {
+    const itemCount = customItemCount !== null ? customItemCount : tracks.length;
+    if (!itemCount && !emptyFallbackHTML && !extraActionHTML) return '';
+    const bodyHTML = customGridHTML
+      ? customGridHTML
+      : (tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML);
     return `
             <section id="${id}" class="playlist-section-desktop glass-subcard">
                 <div class="playlist-header">
                     <h2>${titleHTML}</h2>
-                    <div class="show-all-container" style="display:flex; align-items:center; gap:0.5rem;">
+                    <div class="show-all-container" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
                         ${extraActionHTML}
-                        ${hasShowAll && tracks.length > INITIAL_VISIBLE_SONGS ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
+                        ${hasShowAll && itemCount > INITIAL_VISIBLE_SONGS ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
                     </div>
                 </div>
-                ${tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML}
+                ${bodyHTML}
             </section>`;
   };
 
-  const buildMobileSection = (titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {
-    if (!tracks.length && !emptyFallbackHTML && !extraActionHTML) return '';
+  const buildMobileSection = (titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '', customGridHTML = '', customItemCount = null) => {
+    const itemCount = customItemCount !== null ? customItemCount : tracks.length;
+    if (!itemCount && !emptyFallbackHTML && !extraActionHTML) return '';
+    const bodyHTML = customGridHTML
+      ? customGridHTML
+      : (tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML);
     return `
         <section class="playlist-section-mobile glass-subcard">
             <div class="playlist-header-mobile">
                 <h2>${titleHTML}</h2>
-                <div class="show-all-container" style="display:flex; align-items:center; gap:0.4rem;">
+                <div class="show-all-container" style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
                     ${extraActionHTML}
-                    ${hasShowAll && tracks.length > INITIAL_VISIBLE_SONGS ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
+                    ${hasShowAll && itemCount > INITIAL_VISIBLE_SONGS ? '<button class="show-all-button">Lihat Semua</button><button class="hide-button hidden">Sembunyikan</button>' : ''}
                 </div>
             </div>
-            ${tracks.length ? `<div class="song-grid">${createSongGridHTML(tracks, source)}</div>` : emptyFallbackHTML}
+            ${bodyHTML}
         </section>`;
   };
 
@@ -131,21 +191,82 @@ export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { co
         </div>`;
 
   const showBrichEmpty = brichCatalog?.configured ? brichEmptyHTML : '';
+  const brichCustomGrid = activeBrichView === 'albums'
+    ? `<div class="song-grid album-grid">${createAlbumGridHTML(brichAlbums)}</div>`
+    : '';
+  const brichItemCount = activeBrichView === 'albums' ? brichAlbums.length : brichTracks.length;
   const addYtBtnHTML = '<button type="button" class="add-track-header-btn add-yt-track-btn"><i class="fas fa-plus"></i> Tambah Lagu</button>';
   const ytEmptyHTML = '<div class="section-empty-box"><i class="fab fa-youtube" style="color:#ff4444;"></i><p>Belum ada lagu YouTube. Klik <strong>Tambah Lagu</strong> untuk menyimpan link YouTube ke Brich Cloud.</p></div>';
 
   const desktopSections =
-    buildDesktopSection('brich-cloud-section', brichHeadingHTML, brichTracks, 'brich', true, showBrichEmpty) +
+    buildDesktopSection('brich-cloud-section', brichHeadingHTML, brichTracks, 'brich', true, showBrichEmpty, brichToggleHTML, brichCustomGrid, brichItemCount) +
     buildDesktopSection('koleksi-section', ytKoleksiHeadingHTML, koleksi, 'koleksi', true, ytEmptyHTML, addYtBtnHTML) +
     buildDesktopSection('top-charts-section', ytChartsHeadingHTML, topCharts, 'topcharts', true);
 
   const mobileSections =
-    buildMobileSection(brichHeadingHTML, brichTracks, 'brich', true, showBrichEmpty) +
+    buildMobileSection(brichHeadingHTML, brichTracks, 'brich', true, showBrichEmpty, brichToggleHTML, brichCustomGrid, brichItemCount) +
     buildMobileSection(ytKoleksiHeadingHTML, koleksi, 'koleksi', true, ytEmptyHTML, addYtBtnHTML) +
     buildMobileSection(ytChartsHeadingHTML, topCharts, 'topcharts', true);
 
   DOM.mainContent.innerHTML = `<div id="main-content-scroll-area">${desktopSections || emptyGuideHTML}</div>`;
   mobileContainer.innerHTML = mobileSections || emptyGuideHTML;
+};
+
+// Render Halaman Detail Album / Folder Brich Cloud
+export const renderBrichAlbumPage = (album, songs = []) => {
+    const mobileContainer = DOM.mainContentMobile;
+    const safeAlbumId = escapeHtml(album?.id || '');
+    const safeTitle = safeText(album?.name || 'Album');
+    const safeBand = safeText(album?.band || 'Brich Cloud');
+    const safePath = Array.isArray(album?.path) && album.path.length > 0
+        ? escapeHtml(album.path.join(' / '))
+        : '';
+    const hasCustomCover = album?.coverUrl && album.coverUrl !== './icons/icon.svg';
+    const coverHTML = hasCustomCover
+        ? `<img src="${escapeHtml(album.coverUrl)}" alt="${safeTitle}" class="album-hero-cover">`
+        : `<div class="album-hero-cover album-placeholder-art"><i class="fas ${album?.isRoot ? 'fa-folder-open' : 'fa-compact-disc'}"></i></div>`;
+
+    const gridHTML = createSongGridHTML(songs, `brich-album:${album?.id || ''}`, -1, false);
+    const playAllBtnHTML = songs.length > 0
+        ? `<button type="button" class="playlist-action-pill play-brich-album-btn" data-album-id="${safeAlbumId}"><i class="fas fa-play"></i> Putar Semua</button>`
+        : '';
+
+    const heroHTML = `
+        <div class="album-hero-banner">
+            ${coverHTML}
+            <div class="album-hero-meta">
+                <span class="source-badge source-badge-cloud">${album?.isRoot ? 'Folder Induk' : 'Album Brich Cloud'}</span>
+                <h2 class="album-hero-title">${safeTitle}</h2>
+                <p class="album-hero-sub">${safeBand} &bull; ${songs.length} Lagu${safePath ? ` &bull; ${safePath}` : ''}</p>
+                <div class="album-hero-actions">${playAllBtnHTML}</div>
+            </div>
+        </div>`;
+
+    DOM.mainContent.innerHTML = `
+        <div id="main-content-scroll-area">
+            <section class="playlist-section-desktop glass-subcard">
+                <div class="playlist-header" style="display:flex; align-items:center; gap:0.85rem; margin-bottom:1rem;">
+                    <button id="back-to-home-desktop-btn" class="back-button-desktop" style="background:none; border:none; color:var(--text-primary); font-size:1.25rem; cursor:pointer;" title="Kembali ke Home">
+                        <i class="fas fa-arrow-left"></i>
+                    </button>
+                    <span style="color:var(--text-secondary); font-size:0.88rem; font-weight:500;">Kembali ke Koleksi Lokal</span>
+                </div>
+                ${heroHTML}
+                ${songs.length === 0 ? '<p style="color:var(--text-secondary)">Belum ada lagu di album ini.</p>' : `<div class="song-grid">${gridHTML}</div>`}
+            </section>
+        </div>`;
+
+    mobileContainer.innerHTML = `
+        <section class="playlist-section-mobile glass-subcard">
+            <div class="playlist-header-mobile" style="display:flex; align-items:center; gap:0.6rem; justify-content:flex-start;">
+                <button id="back-to-home-mobile-btn" style="background:none; border:none; color:var(--text-primary); font-size:1.2rem; cursor:pointer;" title="Kembali">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <h2 style="margin:0; font-size:1.1rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${safeTitle}</h2>
+            </div>
+            ${heroHTML}
+            ${songs.length === 0 ? '<p style="color:var(--text-secondary); padding:1rem;">Belum ada lagu di album ini.</p>' : `<div class="song-grid">${gridHTML}</div>`}
+        </section>`;
 };
 
 // Render Halaman Library (Mobile)

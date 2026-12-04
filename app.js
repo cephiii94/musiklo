@@ -11,7 +11,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const themeManager = new ThemeManager({ onNotify: UI.showToast });
 
     // State Global Sederhana
-    let brichCatalog = { configured: false, folderName: 'Brich Cloud', tracks: [] };
+    let brichCatalog = { configured: false, folderName: 'Brich Cloud', hasSubfolders: false, albums: [], tracks: [] };
+    let brichViewMode = 'albums';
     let topChartsData = [];
     let koleksiData = [];
     let currentSearchResults = [];
@@ -84,7 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: UI.decodeHtml(song.title),
                 artist: UI.decodeHtml(song.artist),
-                album: 'Musiklo',
+                album: UI.decodeHtml(song.albumName || '') || 'Musiklo',
                 artwork: [
                     { src: song.thumbnailUrl, sizes: '480x360', type: 'image/jpeg' }
                 ]
@@ -137,6 +138,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ...(song.videoId ? { videoId: song.videoId } : {}),
             ...(song.audioUrl ? { audioUrl: song.audioUrl } : {}),
             ...(song.sourceType ? { sourceType: song.sourceType } : {}),
+            ...(song.albumName ? { albumName: song.albumName } : {}),
+            ...(song.bandName ? { bandName: song.bandName } : {}),
             title: song.title,
             artist: song.artist,
             thumbnailUrl: song.thumbnailUrl,
@@ -164,11 +167,20 @@ document.addEventListener('DOMContentLoaded', () => {
         currentOpenPlaylistName = null;
         setDesktopActiveNav('home');
         if (isInitialDataLoaded) {
-            UI.renderHomePage(topChartsData, koleksiData, brichCatalog);
+            UI.renderHomePage(topChartsData, koleksiData, brichCatalog, brichViewMode);
             syncHighlightCurrentSong();
         } else {
             initApp();
         }
+    };
+
+    const openBrichAlbum = (albumId) => {
+        const album = (brichCatalog.albums || []).find(a => a.id === albumId);
+        if (!album) return;
+        const songs = brichCatalog.tracks.filter(t => (t.albumKey || '__root__') === albumId);
+        currentOpenPlaylistName = null;
+        UI.renderBrichAlbumPage(album, songs);
+        syncHighlightCurrentSong();
     };
 
     const initApp = async () => {
@@ -189,10 +201,12 @@ document.addEventListener('DOMContentLoaded', () => {
             brichCatalog = {
                 configured: Boolean(brichRes.value.configured),
                 folderName: brichRes.value.folderName || 'Brich Cloud',
+                hasSubfolders: Boolean(brichRes.value.hasSubfolders),
+                albums: Array.isArray(brichRes.value.albums) ? brichRes.value.albums : [],
                 tracks: Array.isArray(brichRes.value.tracks) ? brichRes.value.tracks : []
             };
         } else {
-            brichCatalog = { configured: false, folderName: 'Brich Cloud', tracks: [] };
+            brichCatalog = { configured: false, folderName: 'Brich Cloud', hasSubfolders: false, albums: [], tracks: [] };
         }
 
         topChartsData = (topChartsRes.status === 'fulfilled' && Array.isArray(topChartsRes.value))
@@ -205,12 +219,16 @@ document.addEventListener('DOMContentLoaded', () => {
         isInitialDataLoaded = true;
         dataVersion++;
 
-        UI.renderHomePage(topChartsData, koleksiData, brichCatalog);
+        UI.renderHomePage(topChartsData, koleksiData, brichCatalog, brichViewMode);
         syncHighlightCurrentSong();
     };
 
     const getPlaylistBySource = (source) => {
         if (source === 'brich') return brichCatalog.tracks;
+        if (source && source.startsWith('brich-album:')) {
+            const albumId = source.slice('brich-album:'.length);
+            return brichCatalog.tracks.filter(t => (t.albumKey || '__root__') === albumId);
+        }
         if (source === 'topcharts') return topChartsData;
         if (source === 'koleksi') return koleksiData;
         if (source === 'search') return currentSearchResults;
@@ -264,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localPool.forEach(song => {
             const key = getSongKey(song);
             if (!key || seenKeys.has(key)) return;
-            const hay = `${UI.decodeHtml(song.title)} ${UI.decodeHtml(song.artist)}`.toLowerCase();
+            const hay = `${UI.decodeHtml(song.title)} ${UI.decodeHtml(song.artist)} ${song.albumName || ''} ${song.bandName || ''}`.toLowerCase();
             if (hay.includes(qLower)) {
                 seenKeys.add(key);
                 localMatches.push(song);
@@ -302,8 +320,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const setText = (sel, text) => document.querySelectorAll(sel).forEach(el => el.textContent = text);
         const setSrc = (sel, src) => document.querySelectorAll(sel).forEach(el => el.src = src);
 
+        const artistText = UI.decodeHtml(song.artist);
+        const albumText = UI.decodeHtml(song.albumName || '');
+        const artistAlbumText = (albumText && albumText.toLowerCase() !== artistText.toLowerCase())
+            ? `${artistText} • ${albumText}`
+            : artistText;
+
         setText('#current-track-title, #current-track-title-mobile, #now-playing-card-title', UI.decodeHtml(song.title));
-        setText('#current-track-artist, #current-track-artist-mobile, #now-playing-card-artist', UI.decodeHtml(song.artist));
+        setText('#current-track-artist, #current-track-artist-mobile, #now-playing-card-artist', artistAlbumText);
         setSrc('#current-track-art, #current-track-art-mobile, #now-playing-card-art', song.thumbnailUrl);
         themeManager.updateDynamicArtwork(song.thumbnailUrl);
 
@@ -1625,10 +1649,34 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // 6. Tombol Back di Desktop Playlist (Kembali ke Home)
-        if (e.target.closest('#back-to-home-desktop-btn')) {
+        // 6. Tombol Back ke Home (Desktop & Mobile Album)
+        if (e.target.closest('#back-to-home-desktop-btn') || e.target.closest('#back-to-home-mobile-btn')) {
             e.preventDefault();
             goHome();
+            return;
+        }
+
+        // 6B. Toggle tampilan Album vs Semua Lagu di Koleksi Lokal (Brich Cloud)
+        const brichViewBtn = e.target.closest('.brich-view-pill');
+        if (brichViewBtn) {
+            e.preventDefault();
+            const nextView = brichViewBtn.dataset.brichView;
+            if (nextView && nextView !== brichViewMode) {
+                brichViewMode = nextView;
+                UI.renderHomePage(topChartsData, koleksiData, brichCatalog, brichViewMode);
+                syncHighlightCurrentSong();
+            }
+            return;
+        }
+
+        // 6C. Tombol Putar Semua di halaman Album Brich Cloud
+        const playAlbumBtn = e.target.closest('.play-brich-album-btn');
+        if (playAlbumBtn) {
+            e.preventDefault();
+            const albumId = playAlbumBtn.dataset.albumId;
+            if (albumId) {
+                handleSongClick(0, `brich-album:${albumId}`);
+            }
             return;
         }
 
@@ -1709,12 +1757,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (btnTarget.classList.contains('show-all-button')) {
                 const section = btnTarget.closest('section');
-                section.querySelectorAll('.song-item-grid.hidden').forEach(el => el.classList.remove('hidden'));
+                section.querySelectorAll('.song-item-grid.hidden, .album-item-grid.hidden').forEach(el => el.classList.remove('hidden'));
                 btnTarget.classList.add('hidden');
                 section.querySelector('.hide-button')?.classList.remove('hidden');
             } else if (btnTarget.classList.contains('hide-button')) {
                 const section = btnTarget.closest('section');
-                section.querySelectorAll('.song-item-grid').forEach((el, idx) => {
+                section.querySelectorAll('.song-item-grid, .album-item-grid').forEach((el, idx) => {
                     if (idx >= UI.INITIAL_VISIBLE_SONGS) el.classList.add('hidden');
                 });
                 btnTarget.classList.add('hidden');
@@ -1745,6 +1793,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 UI.renderHistoryPage(playedHistory);
                 syncHighlightCurrentSong();
             }
+            return;
+        }
+
+        // 11B. Klik Kartu Album Brich Cloud
+        const albumItem = e.target.closest('.album-item-grid');
+        if (albumItem) {
+            const albumId = albumItem.dataset.albumId;
+            if (albumId) openBrichAlbum(albumId);
             return;
         }
 

@@ -2289,3 +2289,218 @@ body {
 .playlist-action-pill.danger:hover {
     background-color: #e03636;
 }
+
+
+/* === BRICH CLOUD ALBUM / FOLDER VIEW === */
+.brich-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+body.dark-mode .brich-view-toggle {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.brich-view-pill {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0.32rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.brich-view-pill:hover {
+    color: var(--text-primary);
+}
+
+.brich-view-pill.active {
+    background: linear-gradient(135deg, #5d95f3, #4a80e4);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(74, 128, 228, 0.32);
+}
+
+.album-item-grid {
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    padding: 0.55rem;
+    border-radius: 15px;
+    box-shadow: 0 4px 14px rgba(24, 52, 108, 0.06);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+body.dark-mode .album-item-grid {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.album-item-grid:hover {
+    transform: translateY(-4px);
+    background: rgba(255, 255, 255, 0.85);
+    border-color: rgba(85, 140, 232, 0.45);
+    box-shadow: 0 10px 24px rgba(45, 92, 180, 0.16);
+}
+
+body.dark-mode .album-item-grid:hover {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: rgba(108, 160, 246, 0.5);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.album-thumb-wrap {
+    position: relative;
+}
+
+.album-item-grid img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.album-item-grid:hover img {
+    transform: scale(1.05);
+}
+
+.album-placeholder-art {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, rgba(93, 149, 243, 0.28), rgba(74, 128, 228, 0.55));
+    color: #ffffff;
+    font-size: 2.1rem;
+}
+
+.album-count-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(6px);
+    color: #ffffff;
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 0.18rem 0.48rem;
+    border-radius: 999px;
+    line-height: 1.2;
+}
+
+.album-item-grid .title {
+    font-weight: 600;
+    margin-top: 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.album-item-grid .artist {
+    font-size: 0.71rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 0.1rem;
+}
+
+.album-hero-banner {
+    display: flex;
+    align-items: center;
+    gap: 1.15rem;
+    padding: 1rem;
+    margin-bottom: 1.25rem;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+body.dark-mode .album-hero-banner {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.album-hero-cover {
+    width: 96px;
+    height: 96px;
+    min-width: 96px;
+    border-radius: 14px;
+    object-fit: cover;
+    box-shadow: 0 8px 20px rgba(24, 52, 108, 0.18);
+}
+
+.album-hero-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.album-hero-title {
+    margin: 0.35rem 0 0.2rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.album-hero-sub {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.album-hero-actions {
+    margin-top: 0.7rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.play-brich-album-btn {
+    background: linear-gradient(135deg, #5d95f3, #4a80e4);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+.play-brich-album-btn:hover {
+    background: linear-gradient(135deg, #4f88ea, #3d72d6);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+@media (max-width: 640px) {
+    .album-hero-banner {
+        gap: 0.85rem;
+        padding: 0.85rem;
+    }
+
+    .album-hero-cover {
+        width: 76px;
+        height: 76px;
+        min-width: 76px;
+        font-size: 1.65rem;
+    }
+
+    .album-hero-title {
+        font-size: 1.05rem;
+    }
+}
