@@ -909,10 +909,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const brichToken = extractBrichShareToken(link);
                 const videoId = extractYouTubeId(link);
-                const isDirectAudio = /\.(mp3|m4a|aac|ogg|opus|wav|flac)(\?.*)?$/i.test(link);
+                const isDirectAudio = /\.(mp3|m4a|mp4|aac|ogg|opus|wav|flac|weba|webm)(\?.*)?$/i.test(link);
 
                 if (!brichToken && !videoId && !isDirectAudio) {
-                    UI.showToast('Gunakan Share Link Brich Cloud (/s/...), link YouTube, atau link audio (.mp3/.m4a)!', 'error');
+                    UI.showToast('Gunakan Share Link Brich Cloud (/s/...), link YouTube, atau link audio (.mp3/.m4a/.mp4)!', 'error');
                     return;
                 }
 

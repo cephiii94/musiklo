@@ -2,7 +2,7 @@ require('dotenv').config();
 const axios = require('axios');
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
-const AUDIO_EXT_REGEX = /\.(mp3|m4a|aac|ogg|opus|wav|flac|weba)$/i;
+const AUDIO_EXT_REGEX = /\.(mp3|m4a|mp4|aac|ogg|opus|wav|flac|weba|webm)$/i;
 
 const isAudioFile = (file) => {
     if (!file) return false;

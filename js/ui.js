@@ -88,7 +88,7 @@ export const renderHomePage = (topCharts = [], koleksi = [], brichCatalog = { co
   const brichEmptyHTML = `
         <div class="section-empty-box">
             <i class="fas fa-cloud-arrow-up"></i>
-            <p>Folder <strong>${brichFolder}</strong> di Brich Cloud terhubung, tetapi belum ada file audio (<code>.mp3</code>/<code>.m4a</code>).</p>
+            <p>Folder <strong>${brichFolder}</strong> di Brich Cloud terhubung, tetapi belum ada file audio (<code>.mp3</code>/<code>.m4a</code>/<code>.mp4</code>).</p>
         </div>`;
 
   const buildDesktopSection = (id, titleHTML, tracks, source, hasShowAll = false, emptyFallbackHTML = '', extraActionHTML = '') => {

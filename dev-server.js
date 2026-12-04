@@ -21,7 +21,9 @@ const MIME_TYPES = {
     '.webp': 'image/webp',
     '.ico': 'image/x-icon',
     '.mp3': 'audio/mpeg',
-    '.m4a': 'audio/mp4'
+    '.m4a': 'audio/mp4',
+    '.mp4': 'video/mp4',
+    '.webm': 'audio/webm'
 };
 
 const handleNetlifyFunction = async (req, res, urlObj) => {
